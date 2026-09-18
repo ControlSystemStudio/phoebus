@@ -173,12 +173,19 @@ public class TextEntryRepresentation extends RegionBaseRepresentation<TextInputC
             });
             // While getting the focus does not activate the widget
             // (first need to type something or click),
-            // _loosing_ focus de-activates the widget.
+            // _getting_ focus replaces eventually truncated text by full text
+            // _loosing_ focus when active de-activates the widget.
+            // _loosing_ focus when inactive restores truncated text.
             // Otherwise widget where one moves the cursor, then clicks
             // someplace else would remain active and not show any updates
             text.focusedProperty().addListener((prop, old, focused) ->
             {
-                if (active  &&  !focused)
+                if (focused)
+                {
+                    if (jfx_node instanceof TextField)
+                        jfx_node.setText(value_text);
+                }
+                else if (active)
                 {
                     // For multi-line, submit on exit because users
                     // cannot remember Ctrl-Enter.
@@ -190,6 +197,8 @@ public class TextEntryRepresentation extends RegionBaseRepresentation<TextInputC
                         restore();
                     setActive(false);
                 }
+                else
+                    restore();
             });
         }
 
@@ -506,11 +515,6 @@ public class TextEntryRepresentation extends RegionBaseRepresentation<TextInputC
                     }
                 }
             }
-        }
-        if (active)
-        {
-            if (jfx_node instanceof TextField)
-                jfx_node.setText(value_text);
         }
         // When not managed, trigger layout
         if (!jfx_node.isManaged())
