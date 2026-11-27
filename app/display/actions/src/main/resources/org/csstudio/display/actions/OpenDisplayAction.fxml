@@ -49,5 +49,6 @@
    </HBox>
    <Label text="Pane:" GridPane.rowIndex="3" />
    <TextField fx:id="pane" disable="true" GridPane.columnIndex="1" GridPane.columnSpan="2" GridPane.hgrow="ALWAYS" GridPane.rowIndex="3" />
-   <VBox fx:id="macrosTablePlaceholder" maxHeight="1.7976931348623157E308" GridPane.columnIndex="0" GridPane.columnSpan="3" GridPane.hgrow="ALWAYS" GridPane.rowIndex="4" GridPane.vgrow="ALWAYS" />
+   <CheckBox fx:id="inheritParentMacros" mnemonicParsing="false" text="Inherit Parent Macros" GridPane.rowIndex="4" GridPane.vgrow="NEVER" />
+   <VBox fx:id="macrosTablePlaceholder" maxHeight="1.7976931348623157E308" GridPane.columnIndex="0" GridPane.columnSpan="3" GridPane.hgrow="ALWAYS" GridPane.rowIndex="5" GridPane.vgrow="ALWAYS" />
 </GridPane>
