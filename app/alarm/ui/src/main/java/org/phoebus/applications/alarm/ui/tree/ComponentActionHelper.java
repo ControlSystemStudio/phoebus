@@ -18,7 +18,6 @@ import org.phoebus.util.time.TimestampFormats;
 
 import java.text.MessageFormat;
 import java.time.LocalDateTime;
-import java.util.Set;
 
 
 /**
@@ -37,9 +36,9 @@ public final class ComponentActionHelper {
             final Node node,
             final AlarmClient model,
             final EnabledState newEnabledState,
-            final Set<AlarmClientLeaf> totalLeafItems
+            final TreeNodeInfo treeNodeInfo
     ) {
-        if (totalLeafItems.stream().allMatch(leaf -> leaf.getEnabled().equals(newEnabledState))) {
+        if (treeNodeInfo.leaves().stream().allMatch(leaf -> leaf.getEnabled().equals(newEnabledState))) {
             final Alert dialog = new Alert(Alert.AlertType.INFORMATION);
             DialogHelper.positionDialog(dialog, node, 0, 0);
             dialog.setHeaderText(newEnabledState.enabled ? Messages.headerAlreadyEnabled : Messages.headerAlreadyDisabled);
@@ -59,20 +58,20 @@ public final class ComponentActionHelper {
         }
 
         // If more than one alarm affected, show a dialog box
-        if (totalLeafItems.size() > 1) {
+        if (treeNodeInfo.leaves().size() > 1) {
             final Alert dialog = new Alert(Alert.AlertType.CONFIRMATION);
             DialogHelper.positionDialog(dialog, node, 0, 0);
             dialog.setTitle(newEnabledState.enabled ? Messages.enableAlarms : Messages.disableAlarms);
             if (newEnabledState.enabled_date != null) {
                 dialog.setHeaderText(MessageFormat.format(
                         Messages.headerConfirmDisableWithEnableDate,
-                        totalLeafItems.size(),
+                        treeNodeInfo.leaves().size(),
                         TimestampFormats.DATETIME_FORMAT.format(newEnabledState.enabled_date)
                 ));
             } else if (!newEnabledState.enabled) {
-                dialog.setHeaderText(MessageFormat.format(Messages.headerConfirmDisable, totalLeafItems.size()));
+                dialog.setHeaderText(MessageFormat.format(Messages.headerConfirmDisable, treeNodeInfo.leaves().size()));
             } else {
-                dialog.setHeaderText(MessageFormat.format(Messages.headerConfirmEnable, totalLeafItems.size()));
+                dialog.setHeaderText(MessageFormat.format(Messages.headerConfirmEnable, treeNodeInfo.disabled()));
             }
 
             if (dialog.showAndWait().get() != ButtonType.OK) {
@@ -82,7 +81,7 @@ public final class ComponentActionHelper {
 
         JobManager.schedule(newEnabledState.enabled ? Messages.enableAlarms : Messages.disableAlarms, monitor ->
         {
-            for (final AlarmClientLeaf pv : totalLeafItems) {
+            for (final AlarmClientLeaf pv : treeNodeInfo.leaves()) {
                 final AlarmClientLeaf copy = pv.createDetachedCopy();
                 if (copy.setEnabled(newEnabledState)) {
                     try {

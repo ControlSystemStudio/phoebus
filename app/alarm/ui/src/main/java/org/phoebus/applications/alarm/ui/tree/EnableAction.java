@@ -16,6 +16,7 @@ import org.phoebus.applications.alarm.ui.AlarmUI;
 import org.phoebus.applications.alarm.ui.Messages;
 import org.phoebus.ui.javafx.ImageCache;
 
+import java.text.MessageFormat;
 import java.util.List;
 
 /**
@@ -31,11 +32,12 @@ class EnableAction extends MenuItem {
      * @param items Items to enable
      */
     public EnableAction(final Node node, final AlarmClient model, final List<AlarmTreeItem<?>> items) {
-        setText(Messages.enableAlarms);
+        final TreeNodeInfo treeNodeInfo = AlarmTreeHelper.getTreeNodeInfo(items);
+        setDisable(treeNodeInfo.disabled() == 0);
+        setText(MessageFormat.format(Messages.enableAlarmsMenu, treeNodeInfo.disabled()));
         setGraphic(ImageCache.getImageView(AlarmUI.class, "/icons/enabled.png"));
         setOnAction(event -> {
-            final TreeNodeInfo treeNodeInfo = AlarmTreeHelper.getTreeNodeInfo(items);
-            ComponentActionHelper.updateEnabledState(node, model, new EnabledState(true), treeNodeInfo.leaves());
+            ComponentActionHelper.updateEnabledState(node, model, new EnabledState(true), treeNodeInfo);
         });
     }
 }

@@ -12,7 +12,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
-import java.time.temporal.TemporalAmount;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -209,25 +208,24 @@ public class AlarmTreeHelper
 	/**
 	 * Formats a {@link TreeNodeInfo} object based on its content.
 	 * @param treeNodeInfo A {@link TreeNodeInfo}
-	 * @return A string describing total number of leaves, disabled leaves (if any) and an enable date where applicable.
+	 * @return A string describing total number of leaves, disabledIndefinitely leaves (if any) and an enable date where applicable.
 	 */
 	public static String treeNodeInfoToString(TreeNodeInfo treeNodeInfo){
 		StringBuilder stringBuilder = new StringBuilder();
 		stringBuilder.append(MessageFormat.format(Messages.totalPVs, treeNodeInfo.leaves().size()));
-		if(treeNodeInfo.disabled() > 0 && treeNodeInfo.disabledWithEnableDate() == 0){
-			stringBuilder.append(", ").append(MessageFormat.format(Messages.disabledIndefinitely, treeNodeInfo.disabled()));
+		if(treeNodeInfo.disabledIndefinitely() > 0 && treeNodeInfo.disabledWithEnableDate() == 0){
+			stringBuilder.append(", ").append(MessageFormat.format(Messages.disabledIndefinitely, treeNodeInfo.disabledIndefinitely()));
 		}
-		int disabledWithEnableDate = treeNodeInfo.disabledWithEnableDate();
-		if(disabledWithEnableDate > 0){
+		if(treeNodeInfo.disabledWithEnableDate() > 0){
 			stringBuilder.append(", ");
 			if(treeNodeInfo.commonDisableState().isPresent()){
 				stringBuilder.append(MessageFormat.format(
 						Messages.disabledCommonEnableDate,
-						formatEnableDateTime(treeNodeInfo.commonDisableState().get().enabled_date), disabledWithEnableDate
+						formatEnableDateTime(treeNodeInfo.commonDisableState().get().enabled_date), treeNodeInfo.disabledWithEnableDate()
 				));
 			}
 			else{
-				stringBuilder.append(MessageFormat.format(Messages.disabledVaryingEnableDate, disabledWithEnableDate + treeNodeInfo.disabled()));
+				stringBuilder.append(MessageFormat.format(Messages.disabledVaryingEnableDate, treeNodeInfo.disabled()));
 			}
 		}
 		return stringBuilder.toString();

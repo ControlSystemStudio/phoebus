@@ -126,7 +126,7 @@ class AlarmTreeViewCell extends TreeCell<AlarmTreeItem<?>>
                 label.setText(labelText);
                 SeverityLevel severityLevel = item.getState().severity;
                 disabledTimerIndicator.setText(AlarmTreeHelper.treeNodeInfoToString(info));
-                if(info.disabled() + info.disabledWithEnableDate() == info.leaves().size()){
+                if(info.disabled() == info.leaves().size()){
                     label.setTextFill(Color.GRAY);
                 }
                 else{

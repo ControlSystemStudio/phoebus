@@ -18,6 +18,7 @@ import org.phoebus.applications.alarm.model.AlarmTreeItem;
 import org.phoebus.applications.alarm.ui.Messages;
 
 import java.io.IOException;
+import java.text.MessageFormat;
 import java.util.*;
 
 public class DisableAction extends MenuItem {
@@ -25,10 +26,12 @@ public class DisableAction extends MenuItem {
     public DisableAction(final Node node, final AlarmClient model, final List<AlarmTreeItem<?>> items) {
         super();
 
-        setText(Messages.disableMenu);
+        final TreeNodeInfo treeNodeInfo = AlarmTreeHelper.getTreeNodeInfo(items);
+
+        setDisable(treeNodeInfo.leaves().isEmpty());
+        setText(MessageFormat.format(Messages.disableAlarmsMenu, treeNodeInfo.leaves().size()));
         setGraphic(ImageCache.getImageView(AlarmUI.class, "/icons/disabled.png"));
         setOnAction(e -> {
-            final TreeNodeInfo treeNodeInfo = AlarmTreeHelper.getTreeNodeInfo(items);
 
             final Dialog<EnabledState> dlg = new Dialog<>();
             dlg.setTitle(Messages.disableAlarms);
@@ -59,7 +62,7 @@ public class DisableAction extends MenuItem {
             });
 
             final Optional<EnabledState> newEnabledState = dlg.showAndWait();
-            newEnabledState.ifPresent(enabledState -> ComponentActionHelper.updateEnabledState(node, model, enabledState, treeNodeInfo.leaves()));
+            newEnabledState.ifPresent(enabledState -> ComponentActionHelper.updateEnabledState(node, model, enabledState, treeNodeInfo));
         });
     }
 }

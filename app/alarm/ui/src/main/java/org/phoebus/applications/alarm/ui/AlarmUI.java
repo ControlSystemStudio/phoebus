@@ -138,7 +138,7 @@ public class AlarmUI
     };
 
 
-    /** Icon for disabled alarms */
+    /** Icon for disabledIndefinitely alarms */
     public static final Image disabled_icon = ImageCache.getImage(AlarmUI.class, "/icons/disabled.png");
 
     /** @param severity {@link SeverityLevel}

@@ -27,15 +27,16 @@ public class Messages
     public static String delayTooltip1;
     public static String delayTooltip2;
     public static String disableAlarmFailed;
+    public static String disableAlarmsMenu;
     public static String disableAlarms;
     public static String disabled;
     public static String disabledIndefinitely;
-    public static String disableMenu;
     public static String disabledUntil;
     public static String disabledCommonEnableDate;
     public static String disabledVaryingEnableDate;
     public static String displays;
     public static String enableAlarmFailed;
+    public static String enableAlarmsMenu;
     public static String enableAlarms;
     public static String guidance;
     public static String headerAlreadyDisabled;

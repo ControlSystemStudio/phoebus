@@ -83,7 +83,7 @@ public class AlarmTreeHelperTest {
         TreeNodeInfo treeNodeInfo = AlarmTreeHelper.getTreeNodeInfo(parent1);
 
         assertEquals(3, treeNodeInfo.leaves().size());
-        assertEquals(0, treeNodeInfo.disabled());
+        assertEquals(0, treeNodeInfo.disabledIndefinitely());
         assertEquals(0, treeNodeInfo.disabledWithEnableDate());
         assertEquals(treeNodeInfo.commonDisableState(), Optional.empty());
     }
@@ -102,7 +102,7 @@ public class AlarmTreeHelperTest {
         TreeNodeInfo treeNodeInfo = AlarmTreeHelper.getTreeNodeInfo(parent1);
 
         assertEquals(3, treeNodeInfo.leaves().size());
-        assertEquals(1, treeNodeInfo.disabled());
+        assertEquals(1, treeNodeInfo.disabledIndefinitely());
         assertEquals(0, treeNodeInfo.disabledWithEnableDate());
         assertTrue(treeNodeInfo.commonDisableState().equals(Optional.of(new EnabledState(false))));
     }
@@ -124,7 +124,7 @@ public class AlarmTreeHelperTest {
         TreeNodeInfo treeNodeInfo = AlarmTreeHelper.getTreeNodeInfo(parent1);
 
         assertEquals(3, treeNodeInfo.leaves().size());
-        assertEquals(0, treeNodeInfo.disabled());
+        assertEquals(0, treeNodeInfo.disabledIndefinitely());
         assertEquals(2, treeNodeInfo.disabledWithEnableDate());
     }
 
@@ -145,7 +145,7 @@ public class AlarmTreeHelperTest {
         TreeNodeInfo treeNodeInfo = AlarmTreeHelper.getTreeNodeInfo(parent1);
 
         assertEquals(3, treeNodeInfo.leaves().size());
-        assertEquals(0, treeNodeInfo.disabled());
+        assertEquals(0, treeNodeInfo.disabledIndefinitely());
         assertEquals(3, treeNodeInfo.disabledWithEnableDate());
         assertTrue(treeNodeInfo.commonDisableState().isPresent());
         assertEquals(new EnabledState(localDateTime1.truncatedTo(ChronoUnit.MINUTES)), treeNodeInfo.commonDisableState().get());
