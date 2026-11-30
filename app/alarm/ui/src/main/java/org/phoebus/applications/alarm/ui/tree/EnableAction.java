@@ -25,7 +25,7 @@ import java.util.List;
  * @author Kay Kasemir
  */
 @SuppressWarnings("nls")
-class EnableAction extends MenuItem {
+public class EnableAction extends MenuItem {
     /**
      * @param node  Node to position dialog
      * @param model {@link AlarmClient}

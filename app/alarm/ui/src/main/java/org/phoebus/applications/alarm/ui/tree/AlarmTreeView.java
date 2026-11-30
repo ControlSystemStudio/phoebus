@@ -614,7 +614,7 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
                     menu_items.add(new MoveTreeItemAction(tree_view, model, item));
                 }
-                if (selection.size() >= 1)
+                if (!selection.isEmpty())
                 {
                     menu_items.add(new EnableAction(tree_view, model, selection));
                     menu_items.add(new DisableAction(tree_view, model, selection));
