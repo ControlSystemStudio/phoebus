@@ -18,7 +18,6 @@ import java.util.stream.Collectors;
 import javafx.application.Platform;
 import javafx.scene.control.TableColumnBase;
 import javafx.scene.image.Image;
-import javafx.scene.layout.Background;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -31,13 +30,10 @@ import org.phoebus.applications.alarm.ui.AlarmContextMenuHelper;
 import org.phoebus.applications.alarm.ui.AlarmUI;
 import org.phoebus.applications.alarm.ui.tree.ConfigureComponentAction;
 import org.phoebus.applications.alarm.ui.tree.DisableAction;
-import org.phoebus.applications.alarm.ui.tree.EnableAction;
-import org.phoebus.framework.jobs.Job;
 import org.phoebus.framework.jobs.JobManager;
 import org.phoebus.framework.persistence.Memento;
 import org.phoebus.framework.selection.Selection;
 import org.phoebus.framework.selection.SelectionService;
-import org.phoebus.ui.application.ContextMenuHelper;
 import org.phoebus.ui.application.ContextMenuService;
 import org.phoebus.ui.application.SaveSnapshotAction;
 import org.phoebus.ui.application.TableHelper;
@@ -565,15 +561,11 @@ public class AlarmTableUI extends BorderPane
             if (new AlarmContextMenuHelper().addSupportedEntries(table, client, menu, selection))
                 menu_items.add(new SeparatorMenuItem());
 
-            if (AlarmUI.mayConfigure(client)) {
+            if (AlarmUI.mayConfigure(client) && !selection.isEmpty()) {
                 if (selection.size() == 1) {
                     menu_items.add(new ConfigureComponentAction(table, client, selection.get(0)));
                 }
-
-                if (!selection.isEmpty()) {
-                    menu_items.add(new DisableAction(table, client, selection));
-                }
-
+                menu_items.add(new DisableAction(table, client, selection));
                 menu_items.add(new SeparatorMenuItem());
             }
 

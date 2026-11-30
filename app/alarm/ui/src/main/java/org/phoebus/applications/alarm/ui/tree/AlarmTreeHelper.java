@@ -208,7 +208,7 @@ public class AlarmTreeHelper
 	/**
 	 * Formats a {@link TreeNodeInfo} object based on its content.
 	 * @param treeNodeInfo A {@link TreeNodeInfo}
-	 * @return A string describing total number of leaves, disabledIndefinitely leaves (if any) and an enable date where applicable.
+	 * @return A string describing total number of leaves, disabled leaves (if any) and an enable date where applicable.
 	 */
 	public static String treeNodeInfoToString(TreeNodeInfo treeNodeInfo){
 		StringBuilder stringBuilder = new StringBuilder();

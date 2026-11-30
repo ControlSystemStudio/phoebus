@@ -249,8 +249,8 @@ public class AlarmTreeConfigView extends BorderPane implements AlarmClientListen
             expandAlarms(sub);
     }
 
-    /** @param node Subtree node where to expand disabledIndefinitely PVs
-     *  @return Does subtree contain disabledIndefinitely PVs?
+    /** @param node Subtree node where to expand disabled PVs
+     *  @return Does subtree contain disabled PVs?
      */
     private boolean expandDisabledPVs(final TreeItem<AlarmTreeItem<?>> node)
     {
@@ -263,7 +263,7 @@ public class AlarmTreeConfigView extends BorderPane implements AlarmClientListen
 
         // Always expand the root, which itself is not visible,
         // but this will show all the top-level elements.
-        // In addition, expand those items which contain disabledIndefinitely PV.
+        // In addition, expand those items which contain disabled PV.
         boolean expand = node == tree_config_view.getRoot();
         for (TreeItem<AlarmTreeItem<?>> sub : node.getChildren())
             if (expandDisabledPVs(sub))
