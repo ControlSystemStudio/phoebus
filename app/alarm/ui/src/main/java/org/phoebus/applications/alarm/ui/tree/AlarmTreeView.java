@@ -24,7 +24,13 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
+import javafx.event.ActionEvent;
+import javafx.event.EventHandler;
+import javafx.scene.control.Menu;
 import javafx.scene.control.TextField;
 import org.phoebus.applications.alarm.AlarmSystem;
 import org.phoebus.applications.alarm.client.AlarmClient;
@@ -152,7 +158,23 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             items.remove(changing);
         });
 
+    /**
+     * List of paths to select when the item comes in from Kafka. This allows
+     * us to automatically select items as the user adds them.
+     *
+     * The list is necessary because there is a delay between the user clicking
+     * the button to add a new item, and the message with the new item arriving
+     * at Kafka and then round-tripping back to the client and being displayed
+     * in the UI.
+     */
+    private final ObservableList<String> incoming_paths_to_select = FXCollections.observableList(new ArrayList<>());
+
+    private final List<TreeItem<AlarmTreeItem<?>>> filterExemptions = new ArrayList<>();
+
     private final TextField searchBox;
+
+    private static final SimpleObjectProperty<AlarmTreeItem<?>> clipboard = new SimpleObjectProperty<>(null);
+    private static final SimpleBooleanProperty isClipboardCut = new SimpleBooleanProperty(false);
 
     // Javadoc for TreeItem shows example for overriding isLeaf() and getChildren()
     // to dynamically create TreeItem as TreeView requests information.
@@ -180,6 +202,14 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
         if (model.isRunning())
             throw new IllegalStateException();
 
+        incoming_paths_to_select.addListener((ListChangeListener<? super String>) change -> {
+            while (change.next()) {
+                if (change.wasAdded()) {
+                    tree_view.getSelectionModel().clearSelection();
+                }
+            }
+        });
+
         changing.setTextFill(Color.WHITE);
         changing.setBackground(new Background(new BackgroundFill(Color.BLUE, CornerRadii.EMPTY, Insets.EMPTY)));
 
@@ -200,6 +230,7 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
         createContextMenu();
         addClickSupport();
         addDragSupport();
+        addKeyboardSupport();
 
         if (AlarmSystem.alarm_tree_startup_ms <= 0)
         {
@@ -275,14 +306,19 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
         final Button searchButton = new Button(Messages.search);
 
-        searchButton.setOnAction(event -> propagateVisibilityDownTree(tree_view.getRoot()));
-        searchBox.setOnAction(event -> propagateVisibilityDownTree(tree_view.getRoot())); // act as if button pressed when enter pressed
+        final Runnable onFilterUpdated = () -> {
+            filterExemptions.clear();
+            propagateVisibilityDownTree(tree_view.getRoot());
+        };
+
+        searchButton.setOnAction(_ -> onFilterUpdated.run());
+        searchBox.setOnAction(_ -> onFilterUpdated.run()); // act as if button pressed when enter pressed
         searchBox.textProperty().addListener(_ ->
         {
             // act as if button pressed when text box cleared
             if (searchBox.getText().isEmpty())
             {
-                propagateVisibilityDownTree(tree_view.getRoot());
+                onFilterUpdated.run();
             }
         });
 
@@ -361,7 +397,9 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
     private boolean shouldDisplay(final TreeItem<AlarmTreeItem<?>> item)
     {
-        return (searchBox.getText().isEmpty() || !item.getChildren().isEmpty())
+        return filterExemptions.contains(item)
+                || searchBox.getText().isEmpty()
+                || !item.getChildren().isEmpty()
                 || item.getValue() instanceof AlarmClientLeaf && item.getValue().getName().toLowerCase().contains(searchBox.getText().toLowerCase());
     }
 
@@ -519,13 +557,38 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             final AlarmTreeItem<BasicState> model_parent = item.getParent();
             final TreeItem<AlarmTreeItem<?>> view_parent = path2view.get(model_parent.getPathName());
 
-            if (view_parent == null) {
+            if (view_parent == null)
+            {
                 dumpTree(tree_view.getRoot());
                 throw new IllegalStateException("Missing parent view item for " + item.getPathName());
             }
             final TreeItem<AlarmTreeItem<?>> view_item = createViewItem(item);
 
+            final boolean is_incoming_item = incoming_paths_to_select.remove(item.getPathName());
+
             propagateVisibilityUpTree(view_item);
+
+            if (is_incoming_item) {
+                if (view_item.getParent() == null) {
+                    // User has added an item, but it's hidden by the filter which
+                    // can be extremely confusing, so we make an exception for the
+                    // new item (which is cleared next time the filter is updated)
+                    filterExemptions.add(view_item);
+                    propagateVisibilityUpTree(view_item);
+                }
+
+                view_item.getParent().setExpanded(true);
+                tree_view.getSelectionModel().select(view_item);
+
+                // JavaFX's selection/focus model continue to cause issues... In this
+                // case, selecting the item above does not focus it and due to how
+                // focusing works off indices, the incorrect item is selected. We
+                // manually defocus by passing -1 to avoid this problem (no, trying
+                // to select the same index still as the selected item does not work
+                // as expected. I am not sure why)
+                tree_view.getFocusModel().focus(-1);
+            }
+
             done.countDown();
         });
 
@@ -553,6 +616,11 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
         Platform.runLater(() ->
         {
             indicateChange();
+
+            // Clear clipboard if we are removing clipboard's item
+            if (clipboard.get() != null && clipboard.get().getPathName().equals(item.getPathName())) {
+                clipboard.set(null);
+            }
 
             // Remove item and all sub-items from model2ui
             final TreeItem<AlarmTreeItem<?>> view_item = removeViewItems(item);
@@ -705,32 +773,47 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
             if (AlarmUI.mayConfigure(model))
             {
-                if (selection.size() <= 0)
+                final Menu manageMenu = new Menu();
+                manageMenu.setText(Messages.manageItems);
+                manageMenu.setGraphic(ImageCache.getImageView(AlarmUI.class, "/icons/edit.png"));
+                final ObservableList<MenuItem> manageMenuItems = manageMenu.getItems();
+
+                if (selection.size() <= 0) {
                     // Add first item to empty config
-                    menu_items.add(new AddComponentAction(tree_view, model, model.getRoot()));
+                    manageMenuItems.add(new CreateNodeAction(tree_view, model, model.getRoot(), incoming_paths_to_select));
+                    manageMenuItems.add(new CreateAlarmsAction(tree_view, model, model.getRoot(), incoming_paths_to_select));
+                }
                 else if (selection.size() == 1)
                 {
                     final AlarmTreeItem<?> item = selection.get(0);
-                    menu_items.add(new ConfigureComponentAction(tree_view, model, item));
-                    menu_items.add(new SeparatorMenuItem());
+                    final AlarmTreeItem<?> parent = item instanceof AlarmClientNode ? item : item.getParent();
+                    final TreeItem<AlarmTreeItem<?>> viewParent = path2view.get(parent.getPathName());
 
-                    if (item instanceof AlarmClientNode)
-                        menu_items.add(new AddComponentAction(tree_view, model, item));
+                    manageMenuItems.add(new CreateNodeAction(tree_view, model, parent, incoming_paths_to_select));
+                    manageMenuItems.add(new CreateAlarmsAction(tree_view, model, parent, incoming_paths_to_select));
+                    manageMenuItems.add(new ConfigureComponentAction(tree_view, model, item));
 
-                    menu_items.add(new RenameTreeItemAction(tree_view, model, item));
+                    manageMenuItems.add(new CopyItemAction(tree_view, clipboard, isClipboardCut, item));
+                    manageMenuItems.add(new CutItemAction(tree_view, clipboard, isClipboardCut, item));
+                    manageMenuItems.add(new PasteItemAction(tree_view, model, viewParent, clipboard, isClipboardCut.get(), incoming_paths_to_select));
+
+                    manageMenuItems.add(new RenameTreeItemAction(tree_view, model, item, incoming_paths_to_select));
 
                     if (item instanceof AlarmClientLeaf)
-                        menu_items.add(new DuplicatePVAction(tree_view, model, (AlarmClientLeaf) item));
+                        manageMenuItems.add(new DuplicatePVAction(tree_view, model, (AlarmClientLeaf) item, incoming_paths_to_select));
 
-                    menu_items.add(new MoveTreeItemAction(tree_view, model, item));
+                    manageMenuItems.add(new MoveTreeItemAction(tree_view, model, item, incoming_paths_to_select));
                 }
+
                 if (selection.size() >= 1)
                 {
-                    menu_items.add(new EnableComponentAction(tree_view, model, selection));
-                    menu_items.add(new DisableAction(tree_view, model, selection));
-                    menu_items.add(new RemoveComponentAction(tree_view, model, selection));
+                    manageMenuItems.add(new EnableComponentAction(tree_view, model, selection));
+                    manageMenuItems.add(new DisableAction(tree_view, model, selection));
+                    manageMenuItems.add(new RemoveComponentAction(tree_view, model, selection));
 
                 }
+
+                menu_items.add(manageMenu);
             }
 
             menu_items.add(new SeparatorMenuItem());
@@ -796,6 +879,44 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             content.putString(item.getName());
             db.setContent(content);
             event.consume();
+        });
+    }
+
+    private void addKeyboardSupport()
+    {
+        tree_view.setOnKeyPressed(event -> {
+            final TreeItem<AlarmTreeItem<?>> selectedViewItem = tree_view.getSelectionModel().getSelectedItem();
+            final List<AlarmTreeItem<?>> selection = tree_view.getSelectionModel()
+                    .getSelectedItems()
+                    .stream()
+                    .map(TreeItem::getValue)
+                    .collect(Collectors.toList());
+
+            switch (event.getCode()) {
+                case ESCAPE -> {
+                    tree_view.getSelectionModel().clearSelection();
+                }
+                case DELETE -> {
+                    new RemoveComponentAction(tree_view, model, selection).fire();
+                }
+                case C -> {
+                    if (event.isControlDown() && selectedViewItem != null) {
+                        new CopyItemAction(tree_view, clipboard, isClipboardCut, selectedViewItem.getValue()).fire();
+                    }
+                }
+                case X -> {
+                    if (event.isControlDown() && selectedViewItem != null) {
+                        new CutItemAction(tree_view, clipboard, isClipboardCut, selectedViewItem.getValue()).fire();
+                    }
+                }
+                case V -> {
+                    if (event.isControlDown() && selectedViewItem != null) {
+                        final TreeItem<AlarmTreeItem<?>> parent = selectedViewItem.getValue() instanceof AlarmClientNode ? selectedViewItem : selectedViewItem.getParent();
+                        new PasteItemAction(tree_view, model, parent, clipboard, isClipboardCut.get(), incoming_paths_to_select).fire();
+                    }
+                }
+                case null, default -> {}
+            }
         });
     }
 
