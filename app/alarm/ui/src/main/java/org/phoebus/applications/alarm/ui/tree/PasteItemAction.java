@@ -1,6 +1,7 @@
 package org.phoebus.applications.alarm.ui.tree;
 
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.collections.ObservableList;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
@@ -39,7 +40,8 @@ public class PasteItemAction extends MenuItem
             final AlarmClient model,
             final TreeItem<AlarmTreeItem<?>> viewParent,
             final SimpleObjectProperty<AlarmTreeItem<?>> clipboard,
-            final boolean isCut)
+            final boolean isCut,
+            final ObservableList<String> incoming_paths_to_select)
     {
         super(Messages.pasteItem, ImageCache.getImageView(AlarmSystem.class, "/icons/paste.png"));
 
@@ -133,14 +135,13 @@ public class PasteItemAction extends MenuItem
                 }
             }
 
-            // Expand the node which we're adding to in anticipation of new children being added
-            viewParent.setExpanded(true);
+            final String newPath = AlarmTreePath.makePath(parent.getPathName(), finalName);
+
+            incoming_paths_to_select.add(newPath);
 
             // Finally paste the item (on a separate thread of course)
-            final AlarmTreeItem<?> finalItem = item; // lambda variables must be final
             JobManager.schedule("Paste alarm tree item", _ -> {
                 try {
-                    final String newPath = AlarmTreePath.makePath(parent.getPathName(), finalName);
                     model.sendItemConfigurationUpdate(newPath, item);
                     if (isCut) {
                         // If we're cutting, there's never any risk of duplicate PVs so we can copy all the children too

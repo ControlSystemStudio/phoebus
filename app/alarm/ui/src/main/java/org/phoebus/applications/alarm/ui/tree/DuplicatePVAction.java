@@ -8,6 +8,7 @@
 package org.phoebus.applications.alarm.ui.tree;
 
 import javafx.application.Platform;
+import javafx.collections.ObservableList;
 import org.phoebus.applications.alarm.AlarmSystem;
 import org.phoebus.applications.alarm.client.AlarmClient;
 import org.phoebus.applications.alarm.client.AlarmClientLeaf;
@@ -34,7 +35,7 @@ class DuplicatePVAction extends MenuItem
      *  @param model Model where new component is added
      *  @param original Item subject to copy
      */
-    public DuplicatePVAction(final Node node, final AlarmClient model, final AlarmClientLeaf original)
+    public DuplicatePVAction(final Node node, final AlarmClient model, final AlarmClientLeaf original, final ObservableList<String> incoming_paths_to_select)
     {
         super("Duplicate PV", ImageCache.getImageView(AlarmSystem.class, "/icons/move.png"));
         setOnAction(event ->
@@ -50,10 +51,13 @@ class DuplicatePVAction extends MenuItem
             // Create near copy of original PV, but with new name
             final AlarmClientLeaf template = original.createDetachedCopy(new_name);
 
+            final String new_path = AlarmTreePath.makePath(original.getParent().getPathName(), new_name);
+
+            incoming_paths_to_select.add(new_path);
+
             // Request adding new PV
             JobManager.schedule(getText(), monitor -> {
                 try {
-                    final String new_path = AlarmTreePath.makePath(original.getParent().getPathName(), new_name);
                     model.sendItemConfigurationUpdate(new_path, template);
                 } catch (Exception e) {
                     Logger.getLogger(DuplicatePVAction.class.getName()).log(Level.WARNING, "Failed to send item configuration", e);

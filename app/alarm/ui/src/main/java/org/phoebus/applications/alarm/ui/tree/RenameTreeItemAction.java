@@ -7,12 +7,12 @@
  *******************************************************************************/
 package org.phoebus.applications.alarm.ui.tree;
 
+import javafx.collections.ObservableList;
 import org.phoebus.applications.alarm.AlarmSystem;
 import org.phoebus.applications.alarm.client.AlarmClient;
 import org.phoebus.applications.alarm.client.AlarmClientNode;
 import org.phoebus.applications.alarm.model.AlarmTreeItem;
 import org.phoebus.applications.alarm.model.AlarmTreePath;
-import org.phoebus.applications.alarm.model.BasicState;
 import org.phoebus.applications.alarm.ui.Messages;
 import org.phoebus.framework.jobs.JobManager;
 import org.phoebus.ui.dialog.DialogHelper;
@@ -34,8 +34,9 @@ class RenameTreeItemAction extends MenuItem
      *  @param pv PV to rename
      */
     public RenameTreeItemAction(final TreeView<AlarmTreeItem<?>> node,
-                          final AlarmClient model,
-                          final AlarmTreeItem<?> item)
+								final AlarmClient model,
+								final AlarmTreeItem<?> item,
+								final ObservableList<String> incoming_paths_to_select)
     {
         super(Messages.renameItem, ImageCache.getImageView(AlarmSystem.class, "/icons/rename.png"));
 
@@ -49,16 +50,14 @@ class RenameTreeItemAction extends MenuItem
 			if (new_name == null)
 				return;
 
-			// Tree view keeps the selection indices, which will point to wrong content
-			// after those items have been removed
-			node.getSelectionModel().clearSelection();
+			final String new_path = AlarmTreePath.makePath(item.getParent().getPathName(), new_name);
+
+			incoming_paths_to_select.add(new_path);
 
 			// Delete old, rebuild child links, and add new name in background thread.
 			JobManager.schedule(getText(), monitor ->
 			{
-				final AlarmTreeItem<BasicState> parent = item.getParent();
 				try {
-					final String new_path = AlarmTreePath.makePath(parent.getPathName(), new_name);
 					// Add the new item
 					model.sendItemConfigurationUpdate(new_path, item);
 					// ...and rebuild all its children

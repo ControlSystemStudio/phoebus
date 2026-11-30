@@ -7,6 +7,7 @@
  *******************************************************************************/
 package org.phoebus.applications.alarm.ui.tree;
 
+import javafx.collections.ObservableList;
 import org.phoebus.applications.alarm.AlarmSystem;
 import org.phoebus.applications.alarm.client.AlarmClient;
 import org.phoebus.applications.alarm.client.AlarmClientNode;
@@ -33,9 +34,10 @@ public class MoveTreeItemAction extends MenuItem
 	 *  @param model The AlarmClient.
 	 *  @param item The item within the TreeView to move.
 	 */
-    public MoveTreeItemAction(TreeView<AlarmTreeItem<?>> node,
-							   AlarmClient model,
-							   AlarmTreeItem<?> item)
+    public MoveTreeItemAction(final TreeView<AlarmTreeItem<?>> node,
+							  final AlarmClient model,
+							  final AlarmTreeItem<?> item,
+							  final ObservableList<String> incoming_paths_to_select)
 	{
 		super("Move Item", ImageCache.getImageView(AlarmSystem.class, "/icons/move.png"));
 
@@ -71,9 +73,7 @@ public class MoveTreeItemAction extends MenuItem
 				return;
 			}
 
-			// Tree view keeps the selection indices, which will point to wrong content
-			// after those items have been removed
-			node.getSelectionModel().clearSelection();
+			incoming_paths_to_select.add(path);
 
 			final String new_path = path;
 			// On a background thread, send the item configuration updates for the item to be moved and all its children.

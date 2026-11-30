@@ -9,7 +9,6 @@ import javafx.scene.paint.Color;
 import org.phoebus.applications.alarm.client.AlarmClient;
 import org.phoebus.applications.alarm.ui.Messages;
 import org.phoebus.ui.autocomplete.MultiplePVAutocompleteMenu;
-import org.phoebus.ui.autocomplete.PVAutocompleteMenu;
 
 import java.text.MessageFormat;
 import java.util.List;
