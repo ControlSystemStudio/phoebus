@@ -271,7 +271,7 @@ public class AlarmUI
         return createAlarmClientStateLabel(AlarmClientState.CONNECTING);
     }
 
-    /** @return Label that that indicates the given server state */
+    /** @return Label that indicates the given server state */
     public static Label createAlarmClientStateLabel(final AlarmClientState state)
     {
         final Label noServer = new Label(state.getDisplayName());

@@ -270,6 +270,11 @@ public class AlarmClient {
             consumer.close();
             producer.close();
         }
+
+        if (state != AlarmClientState.CLIENT_ERROR && state != AlarmClientState.CLIENT_SHUT_DOWN) {
+            // Normal shutdown without an error
+            setState(AlarmClientState.CLIENT_SHUT_DOWN);
+        }
     }
 
     /**
@@ -669,10 +674,10 @@ public class AlarmClient {
         consumer.wakeup();
         try {
             thread.join(2000);
+            logger.log(Level.INFO, () -> thread.getName() + " shut down");
         } catch (final InterruptedException ex) {
-            logger.log(Level.WARNING, thread.getName() + " thread doesn't shut down", ex);
+            logger.log(Level.WARNING, thread.getName() + " thread didn't shut down within 2 seconds", ex);
         }
-        logger.log(Level.INFO, () -> thread.getName() + " shut down");
 
     }
 
