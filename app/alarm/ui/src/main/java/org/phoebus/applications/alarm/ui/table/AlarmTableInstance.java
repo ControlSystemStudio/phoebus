@@ -19,7 +19,6 @@ import org.phoebus.applications.alarm.AlarmSystem;
 import org.phoebus.applications.alarm.client.AlarmClient;
 import org.phoebus.applications.alarm.ui.AlarmConfigSelector;
 import org.phoebus.applications.alarm.ui.AlarmURI;
-import org.phoebus.framework.jobs.JobManager;
 import org.phoebus.framework.persistence.Memento;
 import org.phoebus.framework.spi.AppDescriptor;
 import org.phoebus.framework.spi.AppInstance;
@@ -55,7 +54,7 @@ class AlarmTableInstance implements AppInstance
         Platform.runLater(() -> tab.setLabel(config_name + " " + app.getDisplayName()));
         tab.addCloseCheck(() ->
         {
-            dispose();
+            dispose().join();
             return CompletableFuture.completedFuture(true);
         });
         DockPane.getActiveDockPane().addTab(tab);
@@ -113,7 +112,7 @@ class AlarmTableInstance implements AppInstance
 
     private void changeConfig(final String new_config_name)
     {
-        JobManager.schedule("Dispose alarm client for config " + config_name, _ -> dispose());
+        dispose(); // Don't wait on future; shut down in background
 
         try
         {
@@ -141,12 +140,16 @@ class AlarmTableInstance implements AppInstance
         table.save(memento);
     }
 
-    private void dispose()
+    private CompletableFuture<Void> dispose()
     {
-        if (client != null)
-        {
-            client.shutdown();
-            client = null;
-        }
+        if (client == null)
+            return CompletableFuture.completedFuture(null);
+
+        client.removeListener(mediator);
+        mediator = null;
+
+        final CompletableFuture<Void> future = client.shutdownAsync();
+        client = null;
+        return future;
     }
 }
