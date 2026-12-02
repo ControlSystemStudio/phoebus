@@ -36,6 +36,7 @@ public class AlarmAreaInstance implements AppInstance
     private final AlarmAreaApplication app;
 
     private String server = null, config_name = null;
+    private AlarmAreaView area_view = null;
     private AlarmClient client = null;
     private final DockItemWithInput tab;
 
@@ -51,7 +52,7 @@ public class AlarmAreaInstance implements AppInstance
         Platform.runLater(() -> tab.setLabel(config_name + " " + app.getDisplayName()));
         tab.addCloseCheck(() ->
         {
-            dispose();
+            dispose().join();
             return CompletableFuture.completedFuture(true);
         });
         DockPane.getActiveDockPane().addTab(tab);
@@ -72,7 +73,7 @@ public class AlarmAreaInstance implements AppInstance
         try
         {
             client = new AlarmClient(server, config_name, AlarmSystem.kafka_properties);
-            final AlarmAreaView area_view = new AlarmAreaView(client);
+            area_view = new AlarmAreaView(client);
             client.start();
 
             if (AlarmSystem.config_names.length > 0)
@@ -99,8 +100,7 @@ public class AlarmAreaInstance implements AppInstance
 
     private void changeConfig(final String new_config_name)
     {
-        // Dispose existing setup
-        dispose();
+        dispose(); // Don't wait on future; shut down in background
 
         try
         {
@@ -116,12 +116,16 @@ public class AlarmAreaInstance implements AppInstance
         }
     }
 
-    private void dispose()
+    private CompletableFuture<Void> dispose()
     {
-        if (client != null)
-        {
-            client.shutdown();
-            client = null;
-        }
+        if (client == null)
+            return CompletableFuture.completedFuture(null);
+
+        client.removeListener(area_view);
+        area_view = null;
+
+        final CompletableFuture<Void> future = client.shutdownAsync();
+        client = null;
+        return future;
     }
 }
