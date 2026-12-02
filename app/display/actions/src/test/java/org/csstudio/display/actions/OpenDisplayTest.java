@@ -16,8 +16,11 @@ import java.nio.charset.Charset;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -49,29 +52,26 @@ public class OpenDisplayTest {
                 "</display>";
 
         InputStream stream = new ByteArrayInputStream(xml.getBytes(Charset.forName("UTF-8")));
-        try {
+        assertDoesNotThrow(() -> {
             ModelReader reader = new ModelReader(stream);
             DisplayModel model = reader.readModel();
             assertTrue(model.isClean());
 
             // Check ActionButton widget
             final List<Widget> widgets = model.getChildren();
-            assertTrue(widgets.size() == 1);
+            assertEquals(1, widgets.size());
             assertInstanceOf(ActionButtonWidget.class, widgets.getFirst());
             ActionButtonWidget actionButton = (ActionButtonWidget) widgets.getFirst();
 
             // Check actions
             List<ActionInfo> actions = actionButton.propActions().getValue().getActions();
-            assertTrue(actions.size() == 1);
+            assertEquals(1, actions.size());
             assertInstanceOf(OpenDisplayAction.class, actions.getFirst());
 
             // Check inherit parent macros prop
             OpenDisplayAction openDisplayAction = (OpenDisplayAction) actions.getFirst();
             assertTrue(openDisplayAction.getInheritParentMacros());
-        } catch (Exception e) {
-            e.printStackTrace();
-            fail("Exception thrown" + e.getLocalizedMessage());
-        }
+        });
     }
 
     @Test
@@ -97,29 +97,26 @@ public class OpenDisplayTest {
                 "</display>";
 
         InputStream stream = new ByteArrayInputStream(xml.getBytes(Charset.forName("UTF-8")));
-        try {
+        assertDoesNotThrow(() -> {
             ModelReader reader = new ModelReader(stream);
             DisplayModel model = reader.readModel();
             assertTrue(model.isClean());
 
             // Check ActionButton widget
             final List<Widget> widgets = model.getChildren();
-            assertTrue(widgets.size() == 1);
+            assertEquals(1, widgets.size());
             assertInstanceOf(ActionButtonWidget.class, widgets.getFirst());
             ActionButtonWidget actionButton = (ActionButtonWidget) widgets.getFirst();
 
             // Check actions on widget
             List<ActionInfo> actions = actionButton.propActions().getValue().getActions();
-            assertTrue(actions.size() == 1);
+            assertEquals(1, actions.size());
             assertInstanceOf(OpenDisplayAction.class, actions.getFirst());
 
             // Check inherit parent macros prop
             OpenDisplayAction openDisplayAction = (OpenDisplayAction) actions.getFirst();
             assertFalse(openDisplayAction.getInheritParentMacros());
-        } catch (Exception e) {
-            e.printStackTrace();
-            fail("Exception thrown" + e.getLocalizedMessage());
-        }
+        });
     }
 
     @Test
@@ -136,21 +133,18 @@ public class OpenDisplayTest {
 
         ActionInfos actionInfos = new ActionInfos(List.of(openDisplayAction), false);
         button.propActions().setValue(actionInfos);
-        try {
+        assertDoesNotThrow(() -> {
             final String xml = ModelWriter.getXML(List.of(button));
             assertTrue(xml.contains("<inherit_parent_macros>false</inherit_parent_macros>"));
-        } catch (Exception e) {
-            e.printStackTrace();
-            fail("Exception thrown" + e.getLocalizedMessage());
-        }
+        });
     }
 
     @Test
-    public void default_open_display_action_constuctors() {
+    public void default_open_display_action_constructors() {
         OpenDisplayAction openDisplayActionConstruct1 = new OpenDisplayAction();
 
-        assertTrue(openDisplayActionConstruct1.getInheritParentMacros() == true);
-        assertTrue(openDisplayActionConstruct1.getTarget() == OpenDisplayAction.Target.REPLACE);
+        assertTrue(openDisplayActionConstruct1.getInheritParentMacros());
+        assertSame(OpenDisplayAction.Target.REPLACE, openDisplayActionConstruct1.getTarget());
 
         OpenDisplayAction openDisplayActionConstruct2 = new OpenDisplayAction(
                 "Open Display",
@@ -158,7 +152,7 @@ public class OpenDisplayTest {
                 new Macros(),
                 OpenDisplayAction.Target.WINDOW);
 
-        assertTrue(openDisplayActionConstruct2.getInheritParentMacros() == true);
-        assertTrue(openDisplayActionConstruct2.getTarget() == OpenDisplayAction.Target.WINDOW);
+        assertTrue(openDisplayActionConstruct2.getInheritParentMacros());
+        assertSame(OpenDisplayAction.Target.WINDOW, openDisplayActionConstruct2.getTarget());
     }
 }
