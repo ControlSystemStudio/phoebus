@@ -25,6 +25,7 @@ import org.phoebus.applications.alarm.model.TitleDetailDelay;
 import org.phoebus.applications.alarm.ui.tree.ValidatingTextFieldTableCell;
 import org.phoebus.ui.javafx.UpdateThrottle;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -204,6 +205,63 @@ public class TitleDetailDelayTableController extends TitleDetailTableController 
                 table.getSelectionModel().clearAndSelect(row);
                 table.edit(row, table.getColumns().get(0));
             }), 200, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * Moves table row up
+     */
+    @Override
+    public void handleUp() {
+        final List<Integer> idx =
+                new ArrayList<>(table.getSelectionModel().getSelectedIndices());
+        idx.sort((a, b) -> a - b);          // ascending
+
+        for (int i : idx) {
+            final TitleDetailDelay item = items.remove(i);
+            if (i > 0) {
+                items.add(i - 1, item);
+                table.getSelectionModel().clearAndSelect(i - 1);
+            } else {
+                // Roll-around: top item wraps to bottom
+                items.add(item);
+                table.getSelectionModel().clearAndSelect(items.size() - 1);
+            }
+        }
+    }
+
+    /**
+     * Moves table row down
+     */
+    @Override
+    public void handleDown() {
+        final List<Integer> idx =
+                new ArrayList<>(table.getSelectionModel().getSelectedIndices());
+        idx.sort((a, b) -> b - a);          // descending
+
+        for (int i : idx) {
+            final TitleDetailDelay item = items.remove(i);
+            if (i < items.size()) {
+                items.add(i + 1, item);
+                table.getSelectionModel().clearAndSelect(i + 1);
+            } else {
+                // Roll-around: bottom item wraps to top
+                items.add(0, item);
+                table.getSelectionModel().clearAndSelect(0);
+            }
+        }
+    }
+
+    /**
+     * Deletes a row from the {@link TableView}
+     */
+    @Override
+    public void handleDelete() {
+        final List<Integer> idx =
+                new ArrayList<>(table.getSelectionModel().getSelectedIndices());
+        idx.sort((a, b) -> b - a);          // descending — stable indices while removing
+
+        for (int i : idx)
+            items.remove(i);
     }
 
     /**
