@@ -107,6 +107,7 @@ public class Messages
     public static String saveChanges;
     public static String search;
     public static String searchByPv;
+    public static String showHideConfigPanelTooltip;
     public static String totalPVs;
     public static String unacknowledgeFailed;
     public static String updateAlarmItemConfig;

@@ -24,11 +24,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
+import javafx.beans.InvalidationListener;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.ToggleButton;
 import javafx.stage.Modality;
 import javafx.scene.control.TextField;
 import org.phoebus.applications.alarm.AlarmSystem;
@@ -109,6 +112,7 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
     private final Label no_server = AlarmUI.createNoServerLabel();
     private final TreeView<AlarmTreeItem<?>> tree_view = new TreeView<>();
     private final ScrollPane config_view = new ScrollPane();
+    private final SplitPane split_pane = new SplitPane();
     private AlarmTreeConfigPanel config_panel = null;
 
     /** Unfortunate hack-on-top-of-a-hack - performUpdates has to rebuild tree cells which
@@ -155,6 +159,8 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
     /** Throttle [5Hz] used for updates of existing items */
     private final UpdateThrottle throttle = new UpdateThrottle(200, TimeUnit.MILLISECONDS, this::performUpdates);
+
+    private final SimpleBooleanProperty show_config_panel = new SimpleBooleanProperty();
 
     /** Cursor change doesn't work on Mac, so add indicator to toolbar */
     private final Label changing = new Label(Messages.loading);
@@ -221,14 +227,26 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
         searchBox.setPrefWidth(300);
 
         setTop(createToolbar(searchBox));
-
-        SplitPane split_pane = new SplitPane();
-        split_pane.getItems().add(tree_view);
-        // TODO change to isEditing listener once that is in
-        if (AlarmUI.mayConfigure(model)) {
-            split_pane.getItems().add(config_view);
-        }
         setCenter(split_pane);
+        split_pane.getItems().add(tree_view);
+
+        final Runnable update_config_panel_visibility = () -> {
+            if (show_config_panel.get() && tree_view.getSelectionModel().getSelectedItems().size() == 1) {
+                if (!split_pane.getItems().contains(config_view)) {
+                    split_pane.getItems().add(config_view);
+                }
+            } else {
+                split_pane.getItems().remove(config_view);
+            }
+            tree_view.requestFocus();
+        };
+        update_config_panel_visibility.run();
+        show_config_panel.addListener(_ -> update_config_panel_visibility.run());
+        tree_view.getSelectionModel().getSelectedItems().addListener((InvalidationListener) _ -> {
+            if (!updating_selected_items) {
+                update_config_panel_visibility.run();
+            }
+        });
 
         createContextMenu();
         addSelectSupport();
@@ -287,6 +305,15 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
     private ToolBar createToolbar(TextField searchBox)
     {
+        final ToggleButton show_config_panel_button = new ToggleButton("", ImageCache.getImageView(AlarmUI.class, "/icons/alarm_edit.png"));
+        show_config_panel_button.setTooltip(new Tooltip(Messages.showHideConfigPanelTooltip));
+        show_config_panel.bind(show_config_panel_button.selectedProperty());
+        if (AlarmUI.mayConfigure(model)) {
+            show_config_panel_button.setSelected(true);
+        } else {
+            show_config_panel_button.setDisable(true);
+        }
+
         final Button collapse = new Button("",
                 ImageCache.getImageView(AlarmUI.class, "/icons/collapse.png"));
         collapse.setTooltip(new Tooltip("Collapse alarm tree"));
@@ -319,7 +346,7 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             }
         });
 
-        return new ToolBar(searchBox, searchButton, no_server, changing, ToolbarHelper.createSpring(), collapse, show_alarms, show_disabled);
+        return new ToolBar(searchBox, searchButton, no_server, changing, ToolbarHelper.createSpring(), show_config_panel_button, collapse, show_alarms, show_disabled);
     }
 
     ToolBar getToolbar()
