@@ -27,11 +27,13 @@ import java.util.stream.Collectors;
 import javafx.beans.InvalidationListener;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
+import javafx.event.EventHandler;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Modality;
 import javafx.scene.control.TextField;
 import org.phoebus.applications.alarm.AlarmSystem;
@@ -251,6 +253,7 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
         createContextMenu();
         addSelectSupport();
         addDragSupport();
+        addKeyboardSupport();
 
         if (AlarmSystem.alarm_tree_startup_ms <= 0)
         {
@@ -921,16 +924,7 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
             if (config_panel != null) {
                 config_panel.discardButton.setOnAction(_ -> refreshConfigPanel());
-                config_panel.saveButton.setOnAction(_ -> {
-                    JobManager.schedule(Messages.updateAlarmItemConfig, monitor ->
-                    {
-                        try {
-                            model.sendItemConfigurationUpdate(config_panel.getPathName(), config_panel.getNewConfig());
-                        } catch (final Exception ex) {
-                            ExceptionDetailsErrorDialog.openError("Error", "Cannot update item", ex);
-                        }
-                    });
-                });
+                config_panel.saveButton.setOnAction(_ -> config_panel.saveChanges(model));
             }
 
             config_view.setContent(config_panel);
@@ -954,6 +948,22 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             db.setContent(content);
             event.consume();
         });
+    }
+
+    private void addKeyboardSupport() {
+        EventHandler<? super KeyEvent> handler = event -> {
+            switch (event.getCode()) {
+                case S -> {
+                    if (event.isControlDown() && config_panel != null) {
+                        config_panel.saveChanges(model);
+                        event.consume();
+                    }
+                }
+                case null, default -> {}
+            }
+        };
+        tree_view.setOnKeyPressed(handler);
+        config_view.setOnKeyPressed(handler);
     }
 
     public void closePanel() {

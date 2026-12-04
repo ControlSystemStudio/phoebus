@@ -13,13 +13,16 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import org.phoebus.applications.alarm.client.AlarmClient;
 import org.phoebus.applications.alarm.model.AlarmTreeItem;
 import org.phoebus.applications.alarm.model.TitleDetail;
 import org.phoebus.applications.alarm.model.TitleDetailDelay;
 import org.phoebus.applications.alarm.ui.Messages;
 import org.phoebus.applications.alarm.ui.tree.TitleDetailDelayDialog;
 import org.phoebus.applications.alarm.ui.tree.TitleDetailDialog;
+import org.phoebus.framework.jobs.JobManager;
 import org.phoebus.ui.dialog.DialogHelper;
+import org.phoebus.ui.dialog.ExceptionDetailsErrorDialog;
 
 import java.text.MessageFormat;
 import java.util.List;
@@ -236,5 +239,16 @@ public abstract class AlarmTreeConfigPanel extends GridPane
 
     public boolean isConfigChanged() {
         return !AlarmTreeItem.configsEqual(getInitialConfig(), getNewConfig());
+    }
+
+    public void saveChanges(final AlarmClient model) {
+        JobManager.schedule(Messages.updateAlarmItemConfig, monitor ->
+        {
+            try {
+                model.sendItemConfigurationUpdate(getPathName(), getNewConfig());
+            } catch (final Exception ex) {
+                ExceptionDetailsErrorDialog.openError("Error", "Cannot update item", ex);
+            }
+        });
     }
 }
