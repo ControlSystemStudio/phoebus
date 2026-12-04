@@ -34,6 +34,8 @@ import java.util.function.Supplier;
 public abstract class AlarmTreeConfigPanel extends GridPane
 {
 
+    private static final int DEFAULT_WIDTH = 160;
+
     public final Button saveButton = new Button(Messages.saveChanges);
     public final Button discardButton = new Button(Messages.discardChanges);
 
@@ -108,6 +110,7 @@ public abstract class AlarmTreeConfigPanel extends GridPane
     protected void addIntSpinnerRow(final String label, final String tooltip, final int initialValue, final Consumer<Integer> onChanged) {
         final Spinner<Integer> spinner = new Spinner<>(0, Integer.MAX_VALUE, initialValue);
 
+        spinner.setPrefWidth(DEFAULT_WIDTH);
         spinner.setEditable(true);
         spinner.valueProperty().addListener(_ ->
         {
@@ -146,6 +149,7 @@ public abstract class AlarmTreeConfigPanel extends GridPane
 
         updateButton.run();
 
+        button.setPrefWidth(DEFAULT_WIDTH);
         button.setOnAction(_ -> {
             final TitleDetailDialog dialog = new TitleDetailDialog(label, header, currentValue.get());
             dialog.resultProperty().addListener(_ -> {
@@ -187,6 +191,7 @@ public abstract class AlarmTreeConfigPanel extends GridPane
 
         updateButton.run();
 
+        button.setPrefWidth(DEFAULT_WIDTH);
         button.setOnAction(_ -> {
             final TitleDetailDelayDialog dialog = new TitleDetailDelayDialog(label, header, currentValue.get());
             dialog.resultProperty().addListener(_ -> {
