@@ -697,12 +697,16 @@ public class LogEntryEditorController {
      * Handler for Cancel button. Note that any selections in the {@link SelectionService} are
      * cleared to prevent next launch of {@link org.phoebus.logbook.olog.ui.menu.SendToLogBookApp}
      * to pick them up.
+     * <p>
+     *     Additionally attachment temp files must also be deleted.
+     * </p>
      */
     @FXML
     public void cancel() {
         // Need to clear selections.
         SelectionService.getInstance().clearSelection("");
         ((LogEntryEditorStage) cancelButton.getScene().getWindow()).handleCloseEditor(isDirty, editorPane);
+        // Need to remove temp files, if any
         attachmentsEditorController.deleteTemporaryFiles();
     }
 
