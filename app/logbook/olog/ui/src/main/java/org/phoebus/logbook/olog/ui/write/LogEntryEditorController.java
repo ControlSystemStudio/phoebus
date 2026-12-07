@@ -703,6 +703,7 @@ public class LogEntryEditorController {
         // Need to clear selections.
         SelectionService.getInstance().clearSelection("");
         ((LogEntryEditorStage) cancelButton.getScene().getWindow()).handleCloseEditor(isDirty, editorPane);
+        attachmentsEditorController.deleteTemporaryFiles();
     }
 
     @FXML
