@@ -246,13 +246,8 @@ public class Decoders
     }
 
     private static Optional<String> decodeDescription(final PVAStructure struct) {
-        if (struct.get("display") instanceof PVAStructure display) {
-            if (display.get("description") instanceof PVAString pvaString) {
-                return Optional.ofNullable(pvaString.get());
-            }
-            else {
-                return Optional.empty();
-            }
+        if (struct.get("display") instanceof PVAStructure display && display.get("description") instanceof PVAString pvaString) {
+            return Optional.ofNullable(pvaString.get());
         }
         else {
             return Optional.empty();
