@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.csstudio.display.builder.model.ChildrenProperty;
 import org.csstudio.display.builder.model.Widget;
+import org.csstudio.display.builder.model.properties.ActionInfos;
 import org.csstudio.display.builder.model.spi.ActionInfo;
 import org.csstudio.display.builder.model.widgets.ActionButtonWidget;
 import org.csstudio.utility.adlparser.fileParser.ADLWidget;
@@ -34,6 +35,7 @@ public class ShellCommand2Model extends AbstractADL2Model<ActionButtonWidget> {
                 actions.add(new ExecuteCommandAction(cmd.getLabel(), command));
             }
 
+        widgetModel.propActions().setValue(new ActionInfos(actions));
         widgetModel.propText().setValue(commandWidget.getLabel());
     }
 
