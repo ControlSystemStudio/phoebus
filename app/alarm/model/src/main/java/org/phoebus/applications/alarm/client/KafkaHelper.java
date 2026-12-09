@@ -117,7 +117,7 @@ public class KafkaHelper
         // Collect messages for 20ms until sending them out as a batch
         kafka_props.put("linger.ms", 20);
         kafka_props.put("max.block.ms", AlarmSystem.max_block_ms == 0 ? 10000 : AlarmSystem.max_block_ms);
-
+        kafka_props.put("enable.idempotence", AlarmSystem.enable_idempotence);
         // Write String key, value
         final Serializer<String> serializer = new StringSerializer();
 
