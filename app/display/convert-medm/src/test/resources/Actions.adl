@@ -1,0 +1,77 @@
+file {
+    name="Actions.adl"
+    version=030121
+}
+display {
+    object {
+        x=0
+        y=0
+        width=300
+        height=100
+    }
+    clr=0
+    bclr=0
+}
+"color map" {
+    ncolors=1
+    colors {
+        ffffff,
+    }
+}
+"message button" {
+    object {
+        x=0
+        y=0
+        width=80
+        height=20
+    }
+    control {
+        chan="$(P)$(R)Acquire"
+        clr=0
+        bclr=0
+    }
+    label="Start"
+    press_msg="1"
+}
+"shell command" {
+    object {
+        x=90
+        y=0
+        width=80
+        height=20
+    }
+    clr=0
+    bclr=0
+    label="Commands"
+    command[0] {
+        label="First"
+        name="echo"
+        args="first"
+    }
+    command[1] {
+        label="Second"
+        name="echo"
+        args="second"
+    }
+    command[2] {
+        label=""
+        name=""
+        args=""
+    }
+}
+"message button" {
+    object {
+        x=180
+        y=0
+        width=80
+        height=20
+    }
+    control {
+        chan="$(P)$(R)Acquire"
+        clr=0
+        bclr=0
+    }
+    label="Push"
+    press_msg="1"
+    release_msg="0"
+}

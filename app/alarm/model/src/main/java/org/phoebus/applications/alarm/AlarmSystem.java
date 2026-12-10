@@ -63,6 +63,9 @@ public class AlarmSystem extends AlarmSystemConstants
     /** Font size for the alarm area view */
     @Preference public static int alarm_area_font_size;
 
+    /** Font size for the alarm table view */
+    @Preference public static int alarm_table_font_size;
+
     /** Limit for the number of context menu items */
     @Preference public static int alarm_menu_max_items;
 
@@ -122,6 +125,8 @@ public class AlarmSystem extends AlarmSystemConstants
     @Preference public static String[] shelving_options;
 
     @Preference public static int max_block_ms;
+
+    @Preference public static boolean enable_idempotence;
 
     /** Macros used in UI display/command/web links */
     public static MacroValueProvider macros;

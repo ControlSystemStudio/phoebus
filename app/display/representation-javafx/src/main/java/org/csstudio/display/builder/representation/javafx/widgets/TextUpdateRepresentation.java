@@ -16,6 +16,8 @@ import org.csstudio.display.builder.model.WidgetProperty;
 import org.csstudio.display.builder.model.WidgetPropertyListener;
 import org.csstudio.display.builder.model.properties.RotationStep;
 import org.csstudio.display.builder.model.properties.VerticalAlignment;
+import org.csstudio.display.builder.model.properties.WidgetFont;
+import org.csstudio.display.builder.model.properties.WidgetFontStyle;
 import org.csstudio.display.builder.model.widgets.PVWidget;
 import org.csstudio.display.builder.model.widgets.TextUpdateWidget;
 import org.csstudio.display.builder.representation.javafx.JFXUtil;
@@ -256,6 +258,11 @@ public class TextUpdateRepresentation extends RegionBaseRepresentation<Control, 
                 Color color = JFXUtil.convert(model_widget.propForegroundColor().getValue());
                 label.setTextFill(color);
                 label.setFont(JFXUtil.convert(model_widget.propFont().getValue()));
+                WidgetFont font = model_widget.propFont().getValue();
+                WidgetFontStyle style = font.getStyle();
+                boolean underline = style.toString().contains(WidgetFontStyle.UNDERLINE.toString());
+                label.setUnderline(underline);
+
                 label.setAlignment(pos);
                 label.setWrapText(model_widget.propWrapWords().getValue());
             }
@@ -268,8 +275,17 @@ public class TextUpdateRepresentation extends RegionBaseRepresentation<Control, 
 
                 // http://stackoverflow.com/questions/27700006/how-do-you-change-the-background-color-of-a-textfield-without-changing-the-border
                 final WidgetColor back_color = model_widget.propBackgroundColor().getValue();
-                style.append("-fx-control-inner-background: ");
-                JFXUtil.appendWebRGB(style, back_color).append(";");
+                final Color color = JFXUtil.convert(back_color);
+                if (model_widget.propTransparent().getValue() || color.getOpacity() == 0)
+                {
+                    jfx_node.setBackground(null);
+                    style.append("-fx-control-inner-background: transparent;");
+                }
+                else
+                {
+                    style.append("-fx-control-inner-background:");
+                    JFXUtil.appendWebRGB(style, back_color).append(";");
+                }
                 area.setStyle(style.toString());
                 area.setFont(JFXUtil.convert(model_widget.propFont().getValue()));
                 // Alignment (pos) not supported
