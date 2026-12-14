@@ -16,7 +16,6 @@ import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoField;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjuster;
 import java.time.temporal.TemporalAmount;
@@ -64,6 +63,9 @@ public class TimeTicks extends Ticks<Instant>
         /** Formatter for remaining ticks */
         final private DateTimeFormatter formatter;
 
+        /**
+         * Formatter for a {@link MajorTick<Instant>} if at midnight.
+         */
         final private DateTimeFormatter midnightFormatter;
 
         TickConfig(final Duration threshold,
@@ -71,7 +73,7 @@ public class TimeTicks extends Ticks<Instant>
                 final TemporalAmount distance,
                 final int minor_ticks,
                 final String start_format_pattern,
-                   final String format_pattern)
+                final String format_pattern)
         {
             this.threshold = threshold;
             this.rounding = TemporalRounding.instanceRoundedToNextOrSame(unit, amount);
@@ -88,7 +90,7 @@ public class TimeTicks extends Ticks<Instant>
                    final int minor_ticks,
                    final String start_format_pattern,
                    final String format_pattern,
-                   final String midnightFormatter_pattern)
+                   final String midnightFormatterPattern)
         {
             this.threshold = threshold;
             this.rounding = TemporalRounding.instanceRoundedToNextOrSame(unit, amount);
@@ -96,7 +98,7 @@ public class TimeTicks extends Ticks<Instant>
             this.minor_ticks = minor_ticks;
             this.start_formatter = DateTimeFormatter.ofPattern(start_format_pattern);
             this.formatter = DateTimeFormatter.ofPattern(format_pattern);
-            this.midnightFormatter = DateTimeFormatter.ofPattern(midnightFormatter_pattern);
+            this.midnightFormatter = DateTimeFormatter.ofPattern(midnightFormatterPattern);
         }
     }
 
@@ -303,7 +305,10 @@ public class TimeTicks extends Ticks<Instant>
     }
 
     private boolean isMidnightTick(final ZonedDateTime tick) {
-        return tick.getHour() == 0 && tick.getMinute() == 0;
+        return tick.getHour() == 0 &&
+                tick.getMinute() == 0 &&
+                tick.getSecond() == 0 &&
+                tick.getNano() == 0;
     }
 
     /** {@inheritDoc} */
