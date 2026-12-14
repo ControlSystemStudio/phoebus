@@ -17,7 +17,6 @@ import java.util.logging.Level;
 
 import javafx.application.Platform;
 import javafx.collections.ObservableList;
-import javafx.scene.transform.Rotate;
 import javafx.scene.transform.Transform;
 import org.csstudio.display.builder.model.DirtyFlag;
 import org.csstudio.display.builder.model.DisplayModel;
@@ -90,7 +89,6 @@ public class EmbeddedDisplayRepresentation extends RegionBaseRepresentation<Pane
 
     private volatile double zoom_factor_x = 1.0;
     private volatile double zoom_factor_y = 1.0;
-    private volatile double rotate = 0;
 
     /** Inner pane that holds child widgets
      *
@@ -102,8 +100,6 @@ public class EmbeddedDisplayRepresentation extends RegionBaseRepresentation<Pane
 
     /** Zoom for 'inner' pane */
     private Scale zoom;
-    /** Rotation for 'inner' pane */
-    private Rotate rotation;
 
     /** Optional scroll pane between 'jfx_node' Pane and 'inner'.
      *
@@ -151,7 +147,6 @@ public class EmbeddedDisplayRepresentation extends RegionBaseRepresentation<Pane
 
         ObservableList<Transform> innerTransforms = inner.getTransforms();
         innerTransforms.add(zoom = new Scale());
-        innerTransforms.add(rotation = new Rotate(0, 0, 0));
 
         scroll = new NonCachingScrollPane(inner);
         scroll.setHbarPolicy(ScrollBarPolicy.AS_NEEDED);
@@ -245,10 +240,8 @@ public class EmbeddedDisplayRepresentation extends RegionBaseRepresentation<Pane
             }
 
             // Apply the rotation
-            rotate=model_widget.propRotation().getValue();
-            rotation.setAngle(rotate);
-            rotation.setPivotX((double)content_width / 2);
-            rotation.setPivotY((double) content_height / 2);
+            Object value = model_widget.propRotation().getValue();
+            jfx_node.setRotate((double) value);
 
         }
 
