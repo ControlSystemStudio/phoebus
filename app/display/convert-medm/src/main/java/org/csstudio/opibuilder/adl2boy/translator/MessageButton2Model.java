@@ -8,6 +8,7 @@ package org.csstudio.opibuilder.adl2boy.translator;
 
 import org.csstudio.display.builder.model.ChildrenProperty;
 import org.csstudio.display.builder.model.Widget;
+import org.csstudio.display.builder.model.properties.ActionInfos;
 import org.csstudio.display.builder.model.spi.ActionInfo;
 import org.csstudio.display.builder.model.widgets.ActionButtonWidget;
 import org.csstudio.display.builder.model.widgets.BoolButtonWidget;
@@ -74,6 +75,7 @@ public class MessageButton2Model extends AbstractADL2Model<VisibleWidget> {
                 message = "";
             }
             actions.add(new WritePVAction("Write", messageButtonWidget.getAdlControl().getChan(), message));
+            action_button.propActions().setValue(new ActionInfos(actions));
         }
     }
 
