@@ -59,3 +59,21 @@ updates:
       # Update the JRE major when the project adopts a new JDK.
       - dependency-name: "eclipse-temurin"
         update-types: ["version-update:semver-major"]
+
+  # The Compose fetcher matches docker-compose.yml but skips this repo's
+  # multi-hyphen variants (for example, docker-compose-alarm-server-only.yml).
+  - package-ecosystem: docker-compose
+    directories:
+      - "/services/alarm-logger/src/test/resources"
+      - "/services/alarm-server/src/test/resources/docker"
+      - "/services/bluesky-services"
+      - "/services/save-and-restore"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    ignore:
+      # Keep Elasticsearch image updates coordinated with the CI service pin.
+      - dependency-name: "elasticsearch"
+      - dependency-name: "elasticsearch/elasticsearch"
