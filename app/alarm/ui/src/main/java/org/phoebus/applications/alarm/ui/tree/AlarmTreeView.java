@@ -49,13 +49,11 @@ import org.phoebus.applications.alarm.ui.Messages;
 import org.phoebus.applications.alarm.ui.config.AlarmTreeAlarmConfigPanel;
 import org.phoebus.applications.alarm.ui.config.AlarmTreeNodeConfigPanel;
 import org.phoebus.applications.alarm.ui.config.AlarmTreeConfigPanel;
-import org.phoebus.framework.jobs.JobManager;
 import org.phoebus.framework.selection.Selection;
 import org.phoebus.framework.selection.SelectionService;
 import org.phoebus.ui.application.ContextMenuService;
 import org.phoebus.ui.application.SaveSnapshotAction;
 import org.phoebus.ui.dialog.DialogHelper;
-import org.phoebus.ui.dialog.ExceptionDetailsErrorDialog;
 import org.phoebus.ui.docking.DockPane;
 import org.phoebus.ui.javafx.ClearingTextField;
 import org.phoebus.ui.javafx.ImageCache;
@@ -180,8 +178,6 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             final ObservableList<Node> items = getToolbar().getItems();
             items.remove(changing);
         });
-
-    private Alert discard_changes_alert;
 
     private final TextField searchBox;
 
@@ -338,14 +334,14 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
         final Button searchButton = new Button(Messages.search);
 
-        searchButton.setOnAction(event -> propagateVisibilityDownTree(tree_view.getRoot()));
-        searchBox.setOnAction(event -> propagateVisibilityDownTree(tree_view.getRoot())); // act as if button pressed when enter pressed
+        searchButton.setOnAction(event -> onFilterUpdated());
+        searchBox.setOnAction(event -> onFilterUpdated()); // act as if button pressed when enter pressed
         searchBox.textProperty().addListener(_ ->
         {
             // act as if button pressed when text box cleared
             if (searchBox.getText().isEmpty())
             {
-                propagateVisibilityDownTree(tree_view.getRoot());
+                onFilterUpdated();
             }
         });
 
@@ -775,19 +771,15 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
                     else if (AlarmTreeItem.configsEqual(config_panel_view_item.getValue(), config_panel.getNewConfig()))
                         // Config has been edited but is the same as the updated config; just update the UI
                         refreshConfigPanel();
-                    else if (discard_changes_alert == null) {
+                    else {
                         // Config has been edited and there is now a conflict; prompt the user
                         final Alert alert = new Alert(Alert.AlertType.WARNING, "", ButtonType.NO, ButtonType.YES);
                         DialogHelper.positionDialog(alert, config_panel, -100, -50);
                         alert.setHeaderText(Messages.configChangedOnServer);
                         alert.initModality(Modality.WINDOW_MODAL);
-                        alert.resultProperty().addListener((_, _, button) -> {
-                            if (button == ButtonType.YES)
-                                refreshConfigPanel();
-                            discard_changes_alert = null;
-                        });
-                        alert.show();
-                        discard_changes_alert = alert;
+                        if (alert.showAndWait().orElse(null) == ButtonType.YES) {
+                            refreshConfigPanel();
+                        }
                     }
                 }
             }
@@ -877,26 +869,18 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
             if (config_panel != null && config_panel.isConfigChanged())
             {
-                if (discard_changes_alert == null) {
-                    final Alert alert = new Alert(Alert.AlertType.WARNING, "", ButtonType.NO, ButtonType.YES);
-                    DialogHelper.positionDialog(alert, config_panel, -100, -50);
-                    alert.setHeaderText(Messages.discardChangesPrompt);
-                    alert.initModality(Modality.WINDOW_MODAL);
-                    alert.resultProperty().addListener((_, _, button) ->
-                    {
-                        discard_changes_alert = null;
-                        if (button == ButtonType.YES)
-                            refreshConfigPanel();
-                        else {
-                            // Selection has changed, since the user clicked 'no' we need to preserve the previous selection
-                            updating_selected_items = true;
-                            tree_view.getSelectionModel().clearSelection();
-                            tree_view.getSelectionModel().select(oldSelection);
-                            updating_selected_items = false;
-                        }
-                    });
-                    alert.show();
-                    discard_changes_alert = alert;
+                final Alert alert = new Alert(Alert.AlertType.WARNING, "", ButtonType.NO, ButtonType.YES);
+                DialogHelper.positionDialog(alert, tree_view, -100, -50);
+                alert.setHeaderText(Messages.discardChangesPrompt);
+                alert.initModality(Modality.WINDOW_MODAL);
+                if (alert.showAndWait().orElse(null) == ButtonType.YES) {
+                    refreshConfigPanel();
+                } else {
+                    // Selection has changed, since the user clicked 'no' we need to preserve the previous selection
+                    updating_selected_items = true;
+                    tree_view.getSelectionModel().clearSelection();
+                    tree_view.getSelectionModel().select(oldSelection);
+                    updating_selected_items = false;
                 }
             }
             else
@@ -948,6 +932,22 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             db.setContent(content);
             event.consume();
         });
+    }
+
+    private void onFilterUpdated() {
+        if (config_panel != null && config_panel.isConfigChanged()) {
+            final Alert alert = new Alert(Alert.AlertType.WARNING, "", ButtonType.NO, ButtonType.YES);
+            DialogHelper.positionDialog(alert, tree_view, -100, -50);
+            alert.setHeaderText(Messages.discardChangesPrompt);
+            alert.initModality(Modality.WINDOW_MODAL);
+            if (alert.showAndWait().orElse(null) != ButtonType.YES) {
+                return;
+            }
+            config_panel = null;
+        }
+
+        propagateVisibilityDownTree(tree_view.getRoot());
+        tree_view.getSelectionModel().clearSelection();
     }
 
     private void addKeyboardSupport() {
