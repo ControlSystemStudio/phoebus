@@ -8,6 +8,7 @@
 package org.phoebus.applications.alarm.ui;
 
 import java.util.Arrays;
+import java.util.logging.Logger;
 
 import org.phoebus.applications.alarm.client.AlarmClient;
 import org.phoebus.applications.alarm.model.SeverityLevel;
@@ -33,6 +34,8 @@ import javafx.scene.paint.Color;
 @SuppressWarnings("nls")
 public class AlarmUI
 {
+    private static final Logger LOGGER = Logger.getLogger(AlarmUI.class.getName());
+
     /** Factor used to adjust color brightness or saturation */
     private static final double ADJUST = 0.5;
 
@@ -69,7 +72,8 @@ public class AlarmUI
             return Color.rgb(rgb[0], rgb[1], rgb[2]);
         else if (rgb.length == 4)
             return Color.rgb(rgb[0], rgb[1], rgb[2], rgb[3]/255.0);
-        throw new IllegalStateException("Expecting R,G,B or R,G,B,A, got " + Arrays.toString(rgb));
+        LOGGER.severe("Expecting R,G,B or R,G,B,A, got " + Arrays.toString(rgb));
+        return Color.RED;
     }
 
     private static final Image[] severity_icons = new Image[]
