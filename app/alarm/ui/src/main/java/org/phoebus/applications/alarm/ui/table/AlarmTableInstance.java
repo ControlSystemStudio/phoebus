@@ -17,6 +17,7 @@ import java.util.logging.Level;
 import org.apache.kafka.common.KafkaException;
 import org.phoebus.applications.alarm.AlarmSystem;
 import org.phoebus.applications.alarm.client.AlarmClient;
+import org.phoebus.applications.alarm.client.AlarmClientState;
 import org.phoebus.applications.alarm.ui.AlarmConfigSelector;
 import org.phoebus.applications.alarm.ui.AlarmURI;
 import org.phoebus.framework.persistence.Memento;
@@ -54,7 +55,7 @@ class AlarmTableInstance implements AppInstance
         Platform.runLater(() -> tab.setLabel(config_name + " " + app.getDisplayName()));
         tab.addCloseCheck(() ->
         {
-            dispose();
+            dispose().join();
             return CompletableFuture.completedFuture(true);
         });
         DockPane.getActiveDockPane().addTab(tab);
@@ -99,6 +100,9 @@ class AlarmTableInstance implements AppInstance
                 mediator = new AlarmTableMediator(client, table);
                 client.addListener(mediator);
                 client.start();
+            } else {
+                // Failed to construct the client; notify the user there's an error
+                table.setAlarmClientState(AlarmClientState.CLIENT_ERROR);
             }
 
             return table;
@@ -112,8 +116,7 @@ class AlarmTableInstance implements AppInstance
 
     private void changeConfig(final String new_config_name)
     {
-        // Dispose existing setup
-        dispose();
+        dispose(); // Don't wait on future; shut down in background
 
         try
         {
@@ -141,17 +144,16 @@ class AlarmTableInstance implements AppInstance
         table.save(memento);
     }
 
-    private void dispose()
+    private CompletableFuture<Void> dispose()
     {
-        if (mediator != null)
-        {
-            client.removeListener(mediator);
-            mediator = null;
-        }
-        if (client != null)
-        {
-            client.shutdown();
-            client = null;
-        }
+        if (client == null)
+            return CompletableFuture.completedFuture(null);
+
+        client.removeListener(mediator);
+        mediator = null;
+
+        final CompletableFuture<Void> future = client.shutdownAsync();
+        client = null;
+        return future;
     }
 }
