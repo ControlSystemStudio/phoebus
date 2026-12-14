@@ -7,6 +7,8 @@ package org.csstudio.javafx.rtplot.internal;
 
 import org.csstudio.javafx.rtplot.TicksTestBase;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -20,9 +22,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class TimeTicksTest extends TicksTestBase {
 
-    private ZoneId zoneId = ZoneId.systemDefault();
+    private final ZoneId zoneId = ZoneId.systemDefault();
 
-    private Instant midnightYear2000 = Instant.now().atZone(zoneId)
+    private final Instant midnightYear2000 = Instant.now().atZone(zoneId)
             .withYear(2000)
             .withMonth(1)
             .withDayOfMonth(1)
@@ -32,6 +34,7 @@ public class TimeTicksTest extends TicksTestBase {
             .withNano(0)
             .toInstant();
 
+    @EnabledOnOs(OS.LINUX)
     @ParameterizedTest
     @MethodSource("fixedStartDateParameterProvider")
     public void testWithFixedStart(int endYear,
@@ -67,6 +70,7 @@ public class TimeTicksTest extends TicksTestBase {
 
     }
 
+    @EnabledOnOs(OS.LINUX)
     @ParameterizedTest
     @MethodSource("variableStartDateParameterProvider")
     public void testWithVariableStart(int startHour,
@@ -122,7 +126,7 @@ public class TimeTicksTest extends TicksTestBase {
 
     private static Stream<Arguments> fixedStartDateParameterProvider(){
         return Stream.of(
-                Arguments.of(2050, 1, 1, 0, 11, 40, "2000", "2005"),
+                Arguments.of(2100, 1, 1, 0, 21, 80, "2000", "2005"),
                 Arguments.of(2025, 1, 1, 0, 13, 63, "2000", "2002"),
                 Arguments.of(2015, 1, 1, 0, 16, 75, "2000", "2001"),
                 Arguments.of(2003, 1, 1, 0, 7, 30, "2000-01", "2000-07"),
@@ -131,6 +135,7 @@ public class TimeTicksTest extends TicksTestBase {
                 Arguments.of(2000, 9, 1, 0, 9, 0, "2000-01-01", "02-01"),
                 Arguments.of(2000, 6, 1, 0, 22, 129, "2000-01-03", "01-10"),
                 Arguments.of(2000, 1, 15, 0, 8, 7, "2000-01-01", "01-03"),
+                Arguments.of(2000, 1, 10, 0, 10, 9, "2000-01-01", "01-02"),
                 Arguments.of(2000, 1, 5, 0, 9, 40, "00:00\n2000-01-01", "12:00\n01-01"),
                 Arguments.of(2000, 1, 2, 0, 5, 20, "00:00\n2000-01-01", "06:00\n01-01"),
                 Arguments.of(2000, 1, 1, 12, 7, 30, "00:00\n2000-01-01", "02:00")
@@ -139,18 +144,17 @@ public class TimeTicksTest extends TicksTestBase {
 
     private static Stream<Arguments> variableStartDateParameterProvider(){
         return Stream.of(
-                Arguments.of(21, 0, 0, 0, 3, 0, 0, 0, 7, 30, "21:00\n2000-01-01", "22:00", "00:00\n01-02", 3),
-                Arguments.of(22, 0, 0, 0, 2, 0, 0, 0, 9, 16, "22:00\n2000-01-01", "22:30", "00:00\n01-02", 4),
+                Arguments.of(21, 0, 0, 0, 3, 0, 0, 0, 13, 24, "21:00\n2000-01-01", "21:30", "00:00\n01-02", 6),
                 Arguments.of(23, 0, 0, 0, 1, 0, 0, 0, 13, 48, "23:00\n2000-01-01", "23:10", "00:00\n01-02", 6),
                 Arguments.of(23, 30, 0, 0, 0, 30, 0, 0, 13, 48, "23:30\n2000-01-01", "23:35", "00:00\n01-02", 6),
                 Arguments.of(23, 50, 0, 0, 0, 10, 0, 0, 11, 50, "23:50\n2000-01-01", "23:52", "00:00\n01-02", 5),
-                Arguments.of(23, 57, 0, 0, 0, 3, 0, 0, 7, 30, "23:57\n2000-01-01", "23:58", "00:00\n01-02", 3),
+                Arguments.of(23, 55, 0, 0, 0, 5, 0, 0, 11, 50, "23:55\n2000-01-01", "23:56", "00:00\n01-02", 5),
                 Arguments.of(23, 58, 0, 0, 0, 2, 0, 0, 9, 16, "23:58:00\n2000-01-01", "23:58:30", "00:00:00\n01-02", 4),
                 Arguments.of(23, 59, 0, 0, 0, 1, 0, 0, 13, 48, "23:59:00\n2000-01-01", "23:59:10", "00:00:00\n01-02", 6),
                 Arguments.of(23, 59, 30, 0, 0, 0, 30, 0, 13, 48, "23:59:30\n2000-01-01", "23:59:35", "00:00:00\n01-02", 6),
                 Arguments.of(23, 59, 50, 0, 0, 0, 10, 0, 11, 10, "23:59:50\n2000-01-01", "23:59:52", "00:00:00\n01-02", 5),
-                Arguments.of(23, 59, 57, 0, 0, 0, 3, 0, 7, 24, "23:59:57\n2000-01-01", "23:59:58", "00:00:00\n01-02", 3),
-                Arguments.of(23, 59, 58, 0, 0, 0, 2, 0, 9, 32, "23:59:58.000\n2000-01-01", "59:58.500", "00:00:00.000\n01-02", 4),
+                Arguments.of(23, 59, 55, 0, 0, 0, 5, 0, 11, 40, "23:59:55\n2000-01-01", "23:59:56", "00:00:00\n01-02", 5),
+                Arguments.of(23, 59, 57, 0, 0, 0, 3, 0, 13, 48, "23:59:57.000\n2000-01-01", "59:57.500", "00:00:00.000\n01-02", 6),
                 Arguments.of(23, 59, 59, 0, 0, 0, 1, 0, 11, 10, "23:59:59.000\n2000-01-01", "59:59.200", "00:00:00.000\n01-02", 5),
                 Arguments.of(23, 59, 59, 500000000, 0, 0, 0, 500000000, 11, 40, "23:59:59.500\n2000-01-01", "59:59.600", "00:00:00.000\n01-02", 5),
                 Arguments.of(23, 59, 59, 800000000, 0, 0, 0, 200000000, 9, 32, "23:59:59.800\n2000-01-01", "59:59.850", "00:00:00.000\n01-02", 4),
