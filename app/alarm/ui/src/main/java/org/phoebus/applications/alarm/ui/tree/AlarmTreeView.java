@@ -23,6 +23,7 @@ import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 import javafx.collections.FXCollections;
+import javafx.geometry.Insets;
 import javafx.scene.control.TextField;
 import org.phoebus.applications.alarm.AlarmSystem;
 import org.phoebus.applications.alarm.client.AlarmClient;
@@ -213,6 +214,8 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
                 propagateVisibilityDownTree(tree_view.getRoot());
             }
         });
+
+        alarm_client_state_label.setPadding(new Insets(3));
 
         return new ToolBar(searchBox, searchButton, alarm_client_state_label, ToolbarHelper.createSpring(), collapse, show_alarms, show_disabled);
     }
