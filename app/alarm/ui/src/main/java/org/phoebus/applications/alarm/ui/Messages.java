@@ -31,6 +31,7 @@ public class Messages
     public static String AlarmTree;
     public static String Annunciator;
     public static String behavior;
+    public static String collapseAlarmTree;
     public static String commandsHeaderAlarm;
     public static String commandsHeaderNode;
     public static String commandsLabel;
@@ -74,6 +75,11 @@ public class Messages
     public static String enablingFilterLabelTooltip;
     public static String enableAlarmFailed;
     public static String enableAlarms;
+    public static String expandAlarmTree;
+    public static String filterAcknowledgedAlarmsTooltip;
+    public static String filterActiveAlarmsTooltip;
+    public static String filterDisabledAlarmsTooltip;
+    public static String filterOkAlarmsTooltip;
     public static String guidanceHeaderAlarm;
     public static String guidanceHeaderNode;
     public static String guidanceLabel;
