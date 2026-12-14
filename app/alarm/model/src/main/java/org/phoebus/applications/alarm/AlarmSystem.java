@@ -125,6 +125,8 @@ public class AlarmSystem extends AlarmSystemConstants
 
     @Preference public static int kafka_connection_timeout_seconds;
 
+    @Preference public static boolean enable_idempotence;
+
     /** Macros used in UI display/command/web links */
     public static MacroValueProvider macros;
 
