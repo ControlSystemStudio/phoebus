@@ -22,6 +22,7 @@ import javafx.scene.shape.Line;
 import org.csstudio.display.builder.model.ChildrenProperty;
 import org.csstudio.display.builder.model.DirtyFlag;
 import org.csstudio.display.builder.model.DisplayModel;
+import org.csstudio.display.builder.model.Preferences;
 import org.csstudio.display.builder.model.UntypedWidgetPropertyListener;
 import org.csstudio.display.builder.model.Widget;
 import org.csstudio.display.builder.model.WidgetProperty;
@@ -344,18 +345,22 @@ abstract public class JFXBaseRepresentation<JFX extends Node, MW extends Widget>
             jfx_node.relocate(model_widget.propX().getValue(),
                     model_widget.propY().getValue());
             if (visible != null) {
+                if (Preferences.invisible_opacity !=1){
+                    jfx_node.setVisible(toolkit.isEditMode() || visible.getValue());
 
-                jfx_node.setVisible(toolkit.isEditMode() || visible.getValue());
+                    if (toolkit.isEditMode() && !visible.getValue()) {
 
-                if (toolkit.isEditMode() && !visible.getValue()) {
-                    ColorAdjust effect = new ColorAdjust();
-                    effect.setSaturation(-1.0);
-                    effect.setBrightness(0.5);
-                    jfx_node.setOpacity(0.5);
-                    jfx_node.setEffect(effect);
-                } else {
-                    jfx_node.setOpacity(1.0);
-                    jfx_node.setEffect(null);
+                        ColorAdjust effect = new ColorAdjust();
+                        effect.setBrightness(Preferences.invisible_opacity);
+                        effect.setSaturation(-1.0);
+                        jfx_node.setOpacity(Preferences.invisible_opacity);
+                        jfx_node.setEffect(effect);
+                    } else {
+                        jfx_node.setOpacity(1.0);
+                        jfx_node.setEffect(null);
+                    }
+                }else{
+                        jfx_node.setVisible(visible.getValue());
                 }
             }
         }
