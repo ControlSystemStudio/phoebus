@@ -63,11 +63,17 @@ public class TimeTicks extends Ticks<Instant>
         /** Formatter for remaining ticks */
         final private DateTimeFormatter formatter;
 
+        /**
+         * Formatter for a {@link MajorTick<Instant>} if at midnight.
+         */
+        final private DateTimeFormatter midnightFormatter;
+
         TickConfig(final Duration threshold,
                 final ChronoUnit unit, final int amount,
                 final TemporalAmount distance,
                 final int minor_ticks,
-                final String start_format_pattern, final String format_pattern)
+                final String start_format_pattern,
+                final String format_pattern)
         {
             this.threshold = threshold;
             this.rounding = TemporalRounding.instanceRoundedToNextOrSame(unit, amount);
@@ -75,6 +81,24 @@ public class TimeTicks extends Ticks<Instant>
             this.minor_ticks = minor_ticks;
             this.start_formatter = DateTimeFormatter.ofPattern(start_format_pattern);
             this.formatter = DateTimeFormatter.ofPattern(format_pattern);
+            this.midnightFormatter = this.formatter;
+        }
+
+        TickConfig(final Duration threshold,
+                   final ChronoUnit unit, final int amount,
+                   final TemporalAmount distance,
+                   final int minor_ticks,
+                   final String start_format_pattern,
+                   final String format_pattern,
+                   final String midnightFormatterPattern)
+        {
+            this.threshold = threshold;
+            this.rounding = TemporalRounding.instanceRoundedToNextOrSame(unit, amount);
+            this.distance = distance;
+            this.minor_ticks = minor_ticks;
+            this.start_formatter = DateTimeFormatter.ofPattern(start_format_pattern);
+            this.formatter = DateTimeFormatter.ofPattern(format_pattern);
+            this.midnightFormatter = DateTimeFormatter.ofPattern(midnightFormatterPattern);
         }
     }
 
@@ -106,47 +130,47 @@ public class TimeTicks extends Ticks<Instant>
         new TickConfig(Duration.ofHours(2), ChronoUnit.HOURS, 6, Duration.ofHours(6), 6,
                 "HH:mm\nyyyy-MM-dd", "HH:mm\nMM-dd"),
         new TickConfig(Duration.ofHours(1), ChronoUnit.HOURS, 2, Duration.ofHours(2), 6,
-                "HH:mm\nyyyy-MM-dd", "HH:mm"),
+                "HH:mm\nyyyy-MM-dd", "HH:mm", "HH:mm\nMM-dd"),
         new TickConfig(Duration.ofMinutes(40), ChronoUnit.HOURS, 1, Duration.ofHours(1), 6,
-                "HH:mm\nyyyy-MM-dd", "HH:mm"),
+                "HH:mm\nyyyy-MM-dd", "HH:mm", "HH:mm\nMM-dd"),
         new TickConfig(Duration.ofMinutes(15), ChronoUnit.MINUTES, 30, Duration.ofMinutes(30), 3,
-                "HH:mm\nyyyy-MM-dd", "HH:mm"),
+                "HH:mm\nyyyy-MM-dd", "HH:mm", "HH:mm\nMM-dd"),
         new TickConfig(Duration.ofMinutes(7), ChronoUnit.MINUTES, 10, Duration.ofMinutes(10), 5,
-                "HH:mm\nyyyy-MM-dd", "HH:mm"),
+                "HH:mm\nyyyy-MM-dd", "HH:mm", "HH:mm\nMM-dd"),
         new TickConfig(Duration.ofMinutes(3), ChronoUnit.MINUTES, 5, Duration.ofMinutes(5), 5,
-                "HH:mm\nyyyy-MM-dd", "HH:mm"),
+                "HH:mm\nyyyy-MM-dd", "HH:mm", "HH:mm\nMM-dd"),
         new TickConfig(Duration.ofMinutes(1), ChronoUnit.MINUTES, 2, Duration.ofMinutes(2), 6,
-                "HH:mm\nyyyy-MM-dd", "HH:mm"),
+                "HH:mm\nyyyy-MM-dd", "HH:mm", "HH:mm\nMM-dd"),
         new TickConfig(Duration.ofSeconds(40), ChronoUnit.MINUTES, 1, Duration.ofMinutes(1), 6,
-                "HH:mm\nyyyy-MM-dd", "HH:mm"),
+                "HH:mm\nyyyy-MM-dd", "HH:mm", "HH:mm\nMM-dd"),
         new TickConfig(Duration.ofSeconds(15), ChronoUnit.SECONDS, 30, Duration.ofSeconds(30), 3,
-                "HH:mm:ss\nyyyy-MM-dd", "HH:mm:ss"),
+                "HH:mm:ss\nyyyy-MM-dd", "HH:mm:ss", "HH:mm:ss\nMM-dd"),
         new TickConfig(Duration.ofSeconds(7), ChronoUnit.SECONDS, 10, Duration.ofSeconds(10), 5,
-                "HH:mm:ss\nyyyy-MM-dd", "HH:mm:ss"),
+                "HH:mm:ss\nyyyy-MM-dd", "HH:mm:ss", "HH:mm:ss\nMM-dd"),
         new TickConfig(Duration.ofSeconds(3), ChronoUnit.SECONDS, 5, Duration.ofSeconds(5), 5,
-                "HH:mm:ss\nyyyy-MM-dd", "HH:mm:ss"),
+                "HH:mm:ss\nyyyy-MM-dd", "HH:mm:ss", "HH:mm:ss\nMM-dd"),
         new TickConfig(Duration.ofSeconds(1), ChronoUnit.SECONDS, 2, Duration.ofSeconds(2), 2,
-                "HH:mm:ss\nyyyy-MM-dd", "HH:mm:ss"),
+                "HH:mm:ss\nyyyy-MM-dd", "HH:mm:ss", "HH:mm:ss\nMM-dd"),
         new TickConfig(Duration.ofMillis(600), ChronoUnit.SECONDS, 1, Duration.ofSeconds(1), 5,
-                "HH:mm:ss\nyyyy-MM-dd", "HH:mm:ss"),
+                "HH:mm:ss\nyyyy-MM-dd", "HH:mm:ss", "HH:mm:ss\nMM-dd"),
         new TickConfig(Duration.ofMillis(300), ChronoUnit.MILLIS, 500, Duration.ofMillis(500), 5,
-                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS"),
+                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS", "HH:mm:ss.SSS\nMM-dd"),
         new TickConfig(Duration.ofMillis(120), ChronoUnit.MILLIS, 200, Duration.ofMillis(200), 2,
-                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS"),
+                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS", "HH:mm:ss.SSS\nMM-dd"),
         new TickConfig(Duration.ofMillis(60), ChronoUnit.MILLIS, 100, Duration.ofMillis(100), 5,
-                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS"),
+                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS", "HH:mm:ss.SSS\nMM-dd"),
         new TickConfig(Duration.ofMillis(25), ChronoUnit.MILLIS, 50, Duration.ofMillis(50), 5,
-                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS"),
+                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS", "HH:mm:ss.SSS\nMM-dd"),
         new TickConfig(Duration.ofMillis(12), ChronoUnit.MILLIS, 20, Duration.ofMillis(20), 2,
-                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS"),
+                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS", "HH:mm:ss.SSS\nMM-dd"),
         new TickConfig(Duration.ofMillis(7), ChronoUnit.MILLIS, 10, Duration.ofMillis(10), 5,
-                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS"),
+                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS", "HH:mm:ss.SSS\nMM-dd"),
         new TickConfig(Duration.ofMillis(3), ChronoUnit.MILLIS, 5, Duration.ofMillis(5), 5,
-                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS"),
+                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS", "HH:mm:ss.SSS\nMM-dd"),
         new TickConfig(Duration.ofMillis(1), ChronoUnit.MILLIS, 2, Duration.ofMillis(2), 2,
-                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS"),
+                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS", "HH:mm:ss.SSS\nMM-dd"),
         new TickConfig(Duration.ZERO, ChronoUnit.MILLIS, 1, Duration.ofMillis(1), 5,
-                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS"),
+                "HH:mm:ss.SSS\nyyyy-MM-dd", "mm:ss.SSS", "HH:mm:ss.SSS\nMM-dd"),
     };
 
     /** First tick mark value. */
@@ -271,9 +295,20 @@ public class TimeTicks extends Ticks<Instant>
     {
         final ZonedDateTime local = ZonedDateTime.ofInstant(tick, ZoneId.systemDefault());
         // Use full format for the start tick
-        if (tick.compareTo(start) <= 0)
+        if (tick.compareTo(start) <= 0) {
             return config.start_formatter.format(local);
+        }
+        if(isMidnightTick(local)){
+            return config.midnightFormatter.format(local);
+        }
         return config.formatter.format(local);
+    }
+
+    private boolean isMidnightTick(final ZonedDateTime tick) {
+        return tick.getHour() == 0 &&
+                tick.getMinute() == 0 &&
+                tick.getSecond() == 0 &&
+                tick.getNano() == 0;
     }
 
     /** {@inheritDoc} */
