@@ -27,13 +27,10 @@ import java.util.stream.Collectors;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.InvalidationListener;
-import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
-import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.scene.control.Menu;
-import javafx.event.EventHandler;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ScrollPane;
@@ -161,6 +158,8 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
      * This is also used to prevent a recursive loop when the selection is being updated
      * from within a selection listener */
     private boolean updating_selected_items = false;
+
+    private boolean isSearchFilterApplied = false;
 
     /**
      * Temporary hack to make filter toggle buttons behave properly when user edits an
@@ -320,15 +319,16 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
         final Button searchButton = new Button(Messages.search);
 
-        searchButton.setOnAction(event -> onFilterUpdated());
-        searchBox.setOnAction(event -> onFilterUpdated()); // act as if button pressed when enter pressed
+        searchButton.setOnAction(event -> onSearchUpdated());
+        searchBox.setOnAction(event -> {
+            // act as if button pressed when enter pressed
+            onSearchUpdated();
+        });
         searchBox.textProperty().addListener(_ ->
         {
             // act as if button pressed when text box cleared
             if (searchBox.getText().isEmpty())
-            {
-                onFilterUpdated();
-            }
+                onSearchUpdated();
         });
 
         final HBox filterBox = new HBox();
@@ -874,7 +874,8 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
                 menu_items.add(manageMenu);
 
                 menu_items.add(new EnableAction(tree_view, model, selection));
-                menu_items.add(new DisableAction(tree_view, model, selection));
+                final boolean anyNodeSelected = selection.stream().anyMatch(x -> x instanceof AlarmClientNode);
+                menu_items.add(new DisableAction(tree_view, model, anyNodeSelected && isFilterApplied(), selection));
             }
 
             menu_items.add(new SeparatorMenuItem());
@@ -1048,6 +1049,15 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             }
         });
         filterButtons.add(toggleButton);
+    }
+
+    private void onSearchUpdated() {
+        onFilterUpdated();
+        isSearchFilterApplied = !searchBox.getText().isEmpty();
+    }
+
+    private boolean isFilterApplied() {
+        return !activeFilters.isEmpty() || isSearchFilterApplied;
     }
 
     private boolean onFilterUpdated() {

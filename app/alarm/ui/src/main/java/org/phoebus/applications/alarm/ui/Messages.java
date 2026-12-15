@@ -60,6 +60,7 @@ public class Messages
     public static String descriptionLabelTooltip;
     public static String disableAlarmFailed;
     public static String disableAlarms;
+    public static String disableAlarmsFilterWarning;
     public static String disabled;
     public static String disabledIndefinitely;
     public static String disableMenu;
