@@ -23,7 +23,7 @@ import java.util.*;
 
 public class DisableAction extends MenuItem {
 
-    public DisableAction(final Node node, final AlarmClient model, final List<AlarmTreeItem<?>> items) {
+    public DisableAction(final Node node, final AlarmClient model, final boolean showFilterWarning, final List<AlarmTreeItem<?>> items) {
         super();
 
         final TreeNodeInfo treeNodeInfo = AlarmTreeHelper.getTreeNodeInfo(items);
@@ -32,6 +32,16 @@ public class DisableAction extends MenuItem {
         setText(MessageFormat.format(Messages.disableAlarmsMenu, treeNodeInfo.leaves().size()));
         setGraphic(ImageCache.getImageView(AlarmUI.class, "/icons/disabled.png"));
         setOnAction(e -> {
+
+            if (showFilterWarning) {
+                final Alert alert = new Alert(Alert.AlertType.WARNING);
+                alert.setHeaderText(Messages.disableAlarmsFilterWarning);
+                alert.getDialogPane().getButtonTypes().addFirst(ButtonType.CANCEL);
+                DialogHelper.positionDialog(alert, node, 0, 0);
+                if (alert.showAndWait().orElse(null) == ButtonType.CANCEL) {
+                    return;
+                }
+            }
 
             final Dialog<EnabledState> dlg = new Dialog<>();
             dlg.setTitle(Messages.disableAlarms);

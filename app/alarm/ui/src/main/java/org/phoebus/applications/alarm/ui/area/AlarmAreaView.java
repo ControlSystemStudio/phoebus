@@ -30,6 +30,7 @@ import javafx.scene.layout.StackPane;
 import org.phoebus.applications.alarm.AlarmSystem;
 import org.phoebus.applications.alarm.client.AlarmClient;
 import org.phoebus.applications.alarm.client.AlarmClientListener;
+import org.phoebus.applications.alarm.client.AlarmClientState;
 import org.phoebus.applications.alarm.model.AlarmTreeItem;
 import org.phoebus.applications.alarm.model.SeverityLevel;
 import org.phoebus.applications.alarm.ui.AlarmUI;
@@ -75,8 +76,11 @@ public class AlarmAreaView extends StackPane implements AlarmClientListener
      */
     private final AtomicReference<List<String>> item_changes = new AtomicReference<>();
 
-    /** Set of items that have updated, with iteration order based on when they updated */
-    private final Set<String> items_to_update = new LinkedHashSet<>();
+    /** Set of items that have updated, with iteration order based on when they updated
+     *
+     * SYNC on access
+     */
+    private final Set<String> item_paths_to_update = new LinkedHashSet<>();
 
     /** Throttle [5Hz] used for updates of existing items */
     private final UpdateThrottle update_throttle = new UpdateThrottle(200, TimeUnit.MILLISECONDS, this::updateItems);
@@ -109,14 +113,14 @@ public class AlarmAreaView extends StackPane implements AlarmClientListener
 
     // AlarmClientModelListener
     @Override
-    public void serverStateChanged(final boolean alive)
+    public void alarmClientStateChanged(final AlarmClientState oldState, final AlarmClientState state)
     {
         Platform.runLater(() ->
         {
-            if (alive)
-                getChildren().setAll(grid);
+            if (state.isServerDisconnectedState())
+                getChildren().setAll(AlarmUI.createAlarmClientStateLabel(state));
             else
-                getChildren().setAll(AlarmUI.createNoServerLabel());
+                getChildren().setAll(grid);
         });
     }
 
@@ -165,9 +169,9 @@ public class AlarmAreaView extends StackPane implements AlarmClientListener
         if (null == item_name)
             return;
 
-        synchronized (items_to_update)
+        synchronized (item_paths_to_update)
         {
-            items_to_update.add(item_name);
+            item_paths_to_update.add(item_name);
         }
         update_throttle.trigger();
     }
@@ -178,10 +182,10 @@ public class AlarmAreaView extends StackPane implements AlarmClientListener
         final List<String> changed_items = item_changes.getAndSet(null);
 
         final String[] update_array;
-        synchronized (items_to_update)
+        synchronized (item_paths_to_update)
         {
-            update_array = items_to_update.toArray(new String[items_to_update.size()]);
-            items_to_update.clear();
+            update_array = item_paths_to_update.toArray(new String[item_paths_to_update.size()]);
+            item_paths_to_update.clear();
         }
         Platform.runLater(() ->
         {
