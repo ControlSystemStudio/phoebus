@@ -65,7 +65,7 @@ class RemoveComponentAction extends MenuItem
             // deselect and also remove the item from the server, popping up an alert box for the user because there
             // is no way for AlarmTreeView to distinguish this client deleting items from another client deleting items.
             // So before deselecting the item, we need to notify alarm tree view that the changes are fine to discard
-            alarmTreeView.closePanel();
+            alarmTreeView.forceClosePanel();
 
             // Tree view keeps the selection indices, which will point to wrong content
             // after those items have been removed
