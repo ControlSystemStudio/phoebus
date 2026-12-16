@@ -219,12 +219,14 @@ abstract public class ExportJob implements JobRunnable
         Exception error = null;
         for (ArchiveDataSource archive : archives)
         {
-            // Create reader, remember to close it when done
-            final ArchiveReader reader = ArchiveReaders.createReader(archive.getUrl());
-            archive_readers.add(reader);
-            // Create ValueIterator
+            // Create reader and ValueIterator.
+            // An unreachable archive must not fail the export
+            // as long as another archive can provide data.
             try
             {
+                // Create reader, remember to close it when done
+                final ArchiveReader reader = ArchiveReaders.createReader(archive.getUrl());
+                archive_readers.add(reader);
                 ValueIterator iter;
                 if (source == Source.OPTIMIZED_ARCHIVE  &&  optimize_parameter > 1)
                     iter = reader.getOptimizedValues(item.getResolvedName(), start, end, (int)optimize_parameter);
@@ -239,7 +241,8 @@ abstract public class ExportJob implements JobRunnable
             }
             catch (Exception ex)
             {
-                Logger.getLogger(getClass().getName()).log(Level.FINE, "Export error for " + item.getResolvedName(), ex);
+                Logger.getLogger(getClass().getName()).log(Level.WARNING,
+                        "Export: Skipping archive " + archive.getUrl() + " for " + item.getResolvedName(), ex);
                 if (error == null)
                     error = ex;
             }
