@@ -13,6 +13,7 @@ import static org.csstudio.display.builder.model.properties.CommonWidgetProperti
 import static org.csstudio.display.builder.model.properties.CommonWidgetProperties.propEnabled;
 import static org.csstudio.display.builder.model.properties.CommonWidgetProperties.propFont;
 import static org.csstudio.display.builder.model.properties.CommonWidgetProperties.propForegroundColor;
+import static org.csstudio.display.builder.model.properties.CommonWidgetProperties.propHashPassword;
 import static org.csstudio.display.builder.model.properties.CommonWidgetProperties.propHorizontalAlignment;
 import static org.csstudio.display.builder.model.properties.CommonWidgetProperties.propVerticalAlignment;
 import static org.csstudio.display.builder.model.properties.CommonWidgetProperties.propPassword;
@@ -245,6 +246,7 @@ public class ActionButtonWidget extends PVWidget
     private volatile WidgetProperty<String> password;
     private volatile WidgetProperty<Integer> corner_radius;
 
+    private volatile WidgetProperty<String> hash_password;
     /** Constructor */
     public ActionButtonWidget()
     {
@@ -279,6 +281,8 @@ public class ActionButtonWidget extends PVWidget
         properties.add(confirm_message = propConfirmMessage.createProperty(this, "Are your sure you want to do this?"));
         properties.add(password = propPassword.createProperty(this, ""));
         properties.add(corner_radius = propCornerRadius.createProperty(this, 3));
+        properties.add(hash_password = propHashPassword.createProperty(this, ""));
+        hash_password.setInformativeTooltip(Messages.InformativeTooltipHashPassword);
     }
 
     @Override
@@ -359,6 +363,12 @@ public class ActionButtonWidget extends PVWidget
     public WidgetProperty<String> propConfirmMessage()
     {
         return confirm_message;
+    }
+
+    /** @return 'hash_password' property */
+    public WidgetProperty<String> propHashPassword()
+    {
+        return hash_password;
     }
 
     /** @return 'password' property */
