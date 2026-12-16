@@ -65,45 +65,42 @@ public class DialogHelper
     {
         dialog.initOwner(node.getScene().getWindow());
         // Must runLater due to dialog Width/Height are initialized after dialog shows up
-        Platform.runLater(new Runnable() {
-            @Override
-            public void run() {
-                final Bounds pos = node.localToScreen(node.getBoundsInLocal());
-                if (pos == null)
-                {
-                    logger.log(Level.WARNING, "Cannot determine dialog position", new NullPointerException());
-                    return;
-                }
-                final double nodeX = pos.getMinX();
-                final double nodeY = pos.getMinY();
-
-                double newX = nodeX + pos.getWidth()/2 + x_offset;
-                double newY = nodeY + pos.getHeight()/2 + y_offset;
-
-                final double dw = dialog.getWidth();
-                final double dh = dialog.getHeight();
-
-                List<Screen> scr = Screen.getScreensForRectangle(nodeX, nodeY, pos.getWidth(), pos.getHeight());
-                if (scr == null || scr.size() == 0)
-                {
-                    logger.log(Level.WARNING, "Cannot determine dialog position (node out of screen)");
-                    return;
-                }
-                // Take the first available screen
-                Rectangle2D sb = scr.get(0).getVisualBounds();
-
-                newX = newX < sb.getMinX() ? sb.getMinX() : newX;
-                newX = newX + dw > sb.getMaxX() ? sb.getMaxX() - dw : newX;
-
-                newY = newY < sb.getMinY() ? sb.getMinY() : newY;
-                newY = newY + dh > sb.getMaxY() ? sb.getMaxY() - dh : newY;
-
-                dialog.setX(newX);
-                dialog.setY(newY);
-
-                // Force to front
-                forceToFront(dialog);
+        dialog.setOnShowing(event -> {
+            final Bounds pos = node.localToScreen(node.getBoundsInLocal());
+            if (pos == null)
+            {
+                logger.log(Level.WARNING, "Cannot determine dialog position", new NullPointerException());
+                return;
             }
+            final double nodeX = pos.getMinX();
+            final double nodeY = pos.getMinY();
+
+            double newX = nodeX + pos.getWidth()/2 + x_offset;
+            double newY = nodeY + pos.getHeight()/2 + y_offset;
+
+            final double dw = dialog.getWidth();
+            final double dh = dialog.getHeight();
+
+            List<Screen> scr = Screen.getScreensForRectangle(nodeX, nodeY, pos.getWidth(), pos.getHeight());
+            if (scr == null || scr.size() == 0)
+            {
+                logger.log(Level.WARNING, "Cannot determine dialog position (node out of screen)");
+                return;
+            }
+            // Take the first available screen
+            Rectangle2D sb = scr.get(0).getVisualBounds();
+
+            newX = newX < sb.getMinX() ? sb.getMinX() : newX;
+            newX = newX + dw > sb.getMaxX() ? sb.getMaxX() - dw : newX;
+
+            newY = newY < sb.getMinY() ? sb.getMinY() : newY;
+            newY = newY + dh > sb.getMaxY() ? sb.getMaxY() - dh : newY;
+
+            dialog.setX(newX);
+            dialog.setY(newY);
+
+            // Force to front
+            forceToFront(dialog);
         });
     }
 
