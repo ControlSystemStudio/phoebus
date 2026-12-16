@@ -116,6 +116,9 @@ public class PVASettings
 
     /** Local addresses to which server will listen.
      *
+     *  <p>When not configured, the default includes IPv6 addresses only if
+     *  {@link #EPICS_PVA_ENABLE_IPV6} is enabled.
+     *
      *  <p>First must be an IPv4 and/or IPv6 address that enables
      *  support for that protocol family.
      *  There can be at most one address for each protocol family.
@@ -144,7 +147,7 @@ public class PVASettings
      *  [ff02::42:1],1@en1        - Listen to IPv6 multicasts on network interface en1
      *  </pre>
      */
-    public static String EPICS_PVAS_INTF_ADDR_LIST = "0.0.0.0 [::] 224.0.0.128,1@127.0.0.1 [ff02::42:1],1@::1";
+    public static String EPICS_PVAS_INTF_ADDR_LIST;
 
     /** PVA server port for name searches and beacons */
     public static int EPICS_PVAS_BROADCAST_PORT = EPICS_PVA_BROADCAST_PORT;
@@ -282,7 +285,11 @@ public class PVASettings
         EPICS_PVA_NAME_SERVERS = get("EPICS_PVA_NAME_SERVERS", EPICS_PVA_NAME_SERVERS);
         EPICS_PVA_SERVER_PORT = get("EPICS_PVA_SERVER_PORT", EPICS_PVA_SERVER_PORT);
         EPICS_PVAS_TLS_PORT = get("EPICS_PVAS_TLS_PORT", EPICS_PVAS_TLS_PORT);
-        EPICS_PVAS_INTF_ADDR_LIST = get("EPICS_PVAS_INTF_ADDR_LIST", EPICS_PVAS_INTF_ADDR_LIST).trim();
+        EPICS_PVA_ENABLE_IPV6 = get("EPICS_PVA_ENABLE_IPV6", EPICS_PVA_ENABLE_IPV6);
+        final String default_intf_addr_list = EPICS_PVA_ENABLE_IPV6
+                ? "0.0.0.0 [::] 224.0.0.128,1@127.0.0.1 [ff02::42:1],1@::1"
+                : "0.0.0.0 224.0.0.128,1@127.0.0.1";
+        EPICS_PVAS_INTF_ADDR_LIST = get("EPICS_PVAS_INTF_ADDR_LIST", default_intf_addr_list).trim();
         EPICS_PVA_BROADCAST_PORT = get("EPICS_PVA_BROADCAST_PORT", EPICS_PVA_BROADCAST_PORT);
         EPICS_PVAS_BROADCAST_PORT = get("EPICS_PVAS_BROADCAST_PORT", EPICS_PVAS_BROADCAST_PORT);
         EPICS_PVA_CONN_TMO = get("EPICS_PVA_CONN_TMO", EPICS_PVA_CONN_TMO);
@@ -319,7 +326,6 @@ public class PVASettings
         EPICS_PVA_FAST_BEACON_MIN = get("EPICS_PVA_FAST_BEACON_MIN", EPICS_PVA_FAST_BEACON_MIN);
         EPICS_PVA_FAST_BEACON_MAX = get("EPICS_PVA_FAST_BEACON_MAX", EPICS_PVA_FAST_BEACON_MAX);
         EPICS_PVA_MAX_BEACON_AGE = get("EPICS_PVA_MAX_BEACON_AGE", EPICS_PVA_MAX_BEACON_AGE);
-        EPICS_PVA_ENABLE_IPV6 = get("EPICS_PVA_ENABLE_IPV6", EPICS_PVA_ENABLE_IPV6);
     }
 
     /** Get setting from property, environment or default
