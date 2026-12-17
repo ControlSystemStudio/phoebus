@@ -49,7 +49,7 @@ public class ExecuteDisplayAction implements Runnable
     public static MenuItem asMenuItem(final DisplayEditorInstance editor)
     {
         final Runnable action = new ExecuteDisplayAction(editor);
-        final MenuItem item = new MenuItem(Messages.Run, new ImageView(icon));
+        final MenuItem item = new MenuItem(Messages.Run + " [" + PlatformInfo.SHORTCUT + "-R]", new ImageView(icon));
         item.setOnAction(event -> action.run());
         return item;
     }
