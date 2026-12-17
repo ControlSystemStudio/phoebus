@@ -8,14 +8,15 @@
 package org.phoebus.applications.alarm.ui.tree;
 
 import javafx.scene.Node;
-import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import org.phoebus.applications.alarm.client.AlarmClient;
 import org.phoebus.applications.alarm.model.AlarmTreeItem;
+import org.phoebus.applications.alarm.model.EnabledState;
 import org.phoebus.applications.alarm.ui.AlarmUI;
 import org.phoebus.applications.alarm.ui.Messages;
 import org.phoebus.ui.javafx.ImageCache;
 
+import java.text.MessageFormat;
 import java.util.List;
 
 /**
@@ -24,26 +25,19 @@ import java.util.List;
  * @author Kay Kasemir
  */
 @SuppressWarnings("nls")
-class EnableComponentAction extends MenuItem {
+public class EnableAction extends MenuItem {
     /**
      * @param node  Node to position dialog
      * @param model {@link AlarmClient}
      * @param items Items to enable
      */
-    public EnableComponentAction(final Node node, final AlarmClient model, final List<AlarmTreeItem<?>> items) {
-
-        if (doEnable()) {
-            setText(Messages.enableAlarms);
-            setGraphic(ImageCache.getImageView(AlarmUI.class, "/icons/enabled.png"));
-        } else {
-            setText(Messages.disableAlarms);
-        }
-
-        setOnAction(event -> ComponentActionHelper.updateEnablement(node, model, items, doEnable()));
-    }
-
-    // Implementation can actually disable or enable. Which one is it going to be?
-    protected boolean doEnable() {
-        return true;
+    public EnableAction(final Node node, final AlarmClient model, final List<AlarmTreeItem<?>> items) {
+        final TreeNodeInfo treeNodeInfo = AlarmTreeHelper.getTreeNodeInfo(items);
+        setDisable(treeNodeInfo.disabled() == 0);
+        setText(MessageFormat.format(Messages.enableAlarmsMenu, treeNodeInfo.disabled()));
+        setGraphic(ImageCache.getImageView(AlarmUI.class, "/icons/enabled.png"));
+        setOnAction(event -> {
+            ComponentActionHelper.updateEnabledState(node, model, new EnabledState(true), treeNodeInfo);
+        });
     }
 }
