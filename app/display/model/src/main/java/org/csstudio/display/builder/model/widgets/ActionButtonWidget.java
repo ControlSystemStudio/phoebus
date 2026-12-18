@@ -33,6 +33,8 @@ import org.csstudio.display.builder.model.WidgetCategory;
 import org.csstudio.display.builder.model.WidgetConfigurator;
 import org.csstudio.display.builder.model.WidgetDescriptor;
 import org.csstudio.display.builder.model.WidgetProperty;
+import org.csstudio.display.builder.model.WidgetPropertyCategory;
+import org.csstudio.display.builder.model.WidgetPropertyDescriptor;
 import org.csstudio.display.builder.model.persist.ModelReader;
 import org.csstudio.display.builder.model.persist.NamedWidgetFonts;
 import org.csstudio.display.builder.model.persist.WidgetFontService;
@@ -225,6 +227,9 @@ public class ActionButtonWidget extends PVWidget
         return new ActionButtonConfigurator(persisted_version);
     }
 
+    public static final WidgetPropertyDescriptor<Integer> propCornerRadius =
+            CommonWidgetProperties.newIntegerPropertyDescriptor(WidgetPropertyCategory.DISPLAY, "corner_radius", Messages.WidgetProperties_CornerRadius);
+
     // Has pv_name and pv_writable, but no pv_value which would make it a WritablePVWidget
     private volatile WidgetProperty<Boolean> enabled;
     private volatile WidgetProperty<String> text;
@@ -239,6 +244,8 @@ public class ActionButtonWidget extends PVWidget
     private volatile WidgetProperty<Boolean> confirm_dialog;
     private volatile WidgetProperty<String> confirm_message;
     private volatile WidgetProperty<String> password;
+    private volatile WidgetProperty<Integer> corner_radius;
+
     private volatile WidgetProperty<String> hash_password;
     /** Constructor */
     public ActionButtonWidget()
@@ -273,6 +280,7 @@ public class ActionButtonWidget extends PVWidget
         properties.add(confirm_dialog = propConfirmDialog.createProperty(this, false));
         properties.add(confirm_message = propConfirmMessage.createProperty(this, "Are your sure you want to do this?"));
         properties.add(password = propPassword.createProperty(this, ""));
+        properties.add(corner_radius = propCornerRadius.createProperty(this, 3));
         properties.add(hash_password = propHashPassword.createProperty(this, ""));
         hash_password.setInformativeTooltip(Messages.InformativeTooltipHashPassword);
     }
@@ -369,4 +377,9 @@ public class ActionButtonWidget extends PVWidget
         return password;
     }
 
+    /** @return 'corner_radius' property */
+    public WidgetProperty<Integer> propCornerRadius()
+    {
+        return corner_radius;
+    }
 }
