@@ -20,6 +20,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import org.phoebus.ui.javafx.PlatformInfo;
 
 /** Action to save display and execute it
  *  @author Kay Kasemir
