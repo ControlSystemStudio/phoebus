@@ -31,6 +31,8 @@ public class OlogAttachment implements Attachment {
 
     private File file;
 
+    private String displayName;
+
     /**
      * The unique id of the attachment. Client code need not set this, in which case the log
      * service will. If set, it must be unique among all attachments.
@@ -59,6 +61,9 @@ public class OlogAttachment implements Attachment {
      */
     public void setUniqueFilename(String fileName) {
         this.fileName = fileName;
+        if(displayName == null) {
+            displayName = fileName;
+        }
     }
 
     /**
@@ -110,6 +115,16 @@ public class OlogAttachment implements Attachment {
         return fileName;
     }
 
+
+    @Override
+    public void setDisplayName(String name) {
+        this.displayName = name;
+    }
+
+    @Override
+    public String getDisplayName() {
+        return displayName == null ? fileName : displayName;
+    }
 
     @Override
     public String getId() {

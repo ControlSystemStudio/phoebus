@@ -12,7 +12,7 @@ Features
 
 - Arbitrary number of "tags", configured in the service. A logbook entry may be associated with zero or several tags.
 
-- Arbitrary number of "properties", configured on the service. A property is a named list of key/value pairs. The user may define values for the items in a property. A logbook entry is associated with zero or several properties.
+- Arbitrary number of "properties", configured on the service. A property is a named list of key/value pairs. Users may define values for the items in a property. A logbook entry is associated with zero or several properties.
 
 - Arbitrary number of attachments, i.e. images or other file types.
 
@@ -84,6 +84,10 @@ Here user may attach any number of files of arbitrary types:
 - :guilabel:`Embed New` will launch the dialog to embed an image to the log entry body, see below.
 - :guilabel:`Embed Selected` will embed user selected image files previously added to the list of attachments.
 
+To be noted: in some cases the file name of the attachment is auto-generated, e.g. when pasting from clipboard.
+The list of attachments shows the file names by default, but users may change the display name of the attachment.
+When viewing log entries the display name is shown rather than the original file name.
+
 .. note::
 
    The Olog service will not accept upload of attachments larger than the configured limit of 50MB.
@@ -107,7 +111,7 @@ for details on how to do this. In general, users should use the Embed Image butt
 .. image:: images/EmbedImage.png
 
 External image resources may be edited manually, e.g.:
-``![alt-text](https://foo.com/bar.jpg)``. 
+``![alt-text](https://foo.com/bar.jpg)``.
 File URLs are not supported.
 
 Links
@@ -156,7 +160,7 @@ The search field
 
 .. image:: images/searchfield.png
 
-In the search field the user may specify criteria when searching for log entries. These criteria are based on 
+In the search field the user may specify criteria when searching for log entries. These criteria are based on
 the elements of a log entry as follows:
 
 - ``desc`` or ``description``: The body text, whereby any markup characters are ignored. The search is case insensitive.
@@ -164,7 +168,7 @@ the elements of a log entry as follows:
 - ``title``: The title of the log entry. The search is case insensitive.
 
 - ``level``: The value of the Level field.
-  
+
 - ``logbooks``: A comma separated list of logbook names. Log entries contained in either of the listed logbooks will match.
 
 - ``tag``: A comma separated list of tag names. Log entries tagged with either of the listed tags will match.
@@ -292,6 +296,8 @@ A right click on an item in the list view will bring up the context menu from wh
 **NOTE**: when editing a log entry, the attachments view will show the attachments added when the entry was created
 or modified. In this view users may add further attachments, but also remove the ones added previously. Removed attachments
 will then be accessible only when inspecting the history of the entry.
+
+Display names of attachments can be changed as needed when editing the log entry.
 
 .. image:: images/ContextMenuEdit.png
 

@@ -2,6 +2,7 @@ package org.phoebus.olog.es.api.model;
 
 
 import org.junit.jupiter.api.Test;
+import org.phoebus.logbook.Attachment;
 
 import java.io.IOException;
 import java.io.StringWriter;
@@ -23,5 +24,23 @@ public class OlogObjectMapperTest {
         StringWriter writer = new StringWriter();
         OlogObjectMappers.logEntrySerializer.writeValue(writer, property);
         assertEquals(writer.toString(), expectedJson);
+    }
+
+    @Test
+    public void attachmentDeserializationTestNoDisplayName() {
+        String json = "{\"id\":\"id\",\"filename\":\"filename\",\"fileMetadataDescription\":\"fileMetadataDescription\"}";
+        Attachment attachment = OlogObjectMappers.logEntryDeserializer.readValue(json, Attachment.class);
+        assertEquals("id",attachment.getId());
+        assertEquals("filename", attachment.getUniqueFilename());
+        assertEquals("filename", attachment.getDisplayName());
+    }
+
+    @Test
+    public void attachmentDeserializationTest() {
+        String json = "{\"id\":\"id\",\"filename\":\"filename\",\"fileMetadataDescription\":\"fileMetadataDescription\", \"displayName\":\"displayName\"}";
+        Attachment attachment = OlogObjectMappers.logEntryDeserializer.readValue(json, Attachment.class);
+        assertEquals("id",attachment.getId());
+        assertEquals("filename", attachment.getUniqueFilename());
+        assertEquals("displayName", attachment.getDisplayName());
     }
 }

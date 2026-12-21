@@ -21,6 +21,7 @@ package org.phoebus.logbook.olog.ui;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleListProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
@@ -37,6 +38,8 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
@@ -50,9 +53,7 @@ import org.phoebus.logbook.Attachment;
 import org.phoebus.logbook.LogClient;
 import org.phoebus.logbook.LogEntry;
 import org.phoebus.logbook.LogService;
-import org.phoebus.logbook.LogbookException;
 import org.phoebus.logbook.LogbookPreferences;
-import org.phoebus.olog.es.api.OlogHttpClient;
 import org.phoebus.ui.application.ApplicationLauncherService;
 import org.phoebus.ui.application.PhoebusApplication;
 import org.phoebus.ui.dialog.ExceptionDetailsErrorDialog;
@@ -61,7 +62,6 @@ import org.phoebus.ui.javafx.ImageCache;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
-import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.file.Files;
@@ -117,7 +117,10 @@ public class AttachmentsViewController {
      */
     private final ObservableList<Attachment> attachments = FXCollections.observableArrayList();
 
-    public AttachmentsViewController() {
+    private final SimpleBooleanProperty isEditingLogEntry = new SimpleBooleanProperty(true);
+
+    public AttachmentsViewController(Boolean editingLogEntry) {
+        this.isEditingLogEntry.set(editingLogEntry);
     }
 
     @FXML
@@ -133,66 +136,69 @@ public class AttachmentsViewController {
             selectedAttachments.setAll(change.getList());
             if (change.getList().size() == 1) {
                 // Set single selection property only if selection contains a single element
-                selectedAttachment.set(change.getList().get(0));
+                selectedAttachment.set(change.getList().getFirst());
             }
             else if(attachments.isEmpty()){
                 showPreview(null);
             }
         });
 
-        attachmentListView.setOnMouseClicked(me -> {
-            if (me.getClickCount() == 2) {
-                Attachment attachment = attachmentListView.getSelectionModel()
-                        .getSelectedItem();
-                if (!attachment.getContentType().startsWith("image")) {
-                    // First try to open the file with an internal Phoebus app
-                    AppResourceDescriptor defaultApp = ApplicationLauncherService.findApplication(attachment.getFile().toURI(), true, null);
-                    if (defaultApp != null) {
-                        defaultApp.create(attachment.getFile().toURI());
-                        return;
-                    }
-
-                    // If not internal apps are found look for external apps
-                    String fileName = attachment.getFile().getName();
-                    String[] parts = fileName.split("\\.");
-                    if (parts.length == 1 || !ApplicationService.getExtensionsHandledByExternalApp().contains(parts[parts.length - 1])) {
-                        // If there is no app configured for the file type, then use the default configured for the OS/User
-                        // Note: Do not use Desktop API, as using Java AWT can hang Phoebus / JavaFX Applications
-                        try {
-                            String filePathString = attachment.getFile().toPath().toUri().toString();
-                            PhoebusApplication.INSTANCE.getHostServices().showDocument(filePathString);
-                        } catch (Exception e) {
-                            ExceptionDetailsErrorDialog.openError(Messages.PreviewOpenErrorTitle, Messages.PreviewOpenErrorBody, null);
+        // Install double-click handler and context menu only when in view mode (i.e. not log entry edit mode)
+        if(!isEditingLogEntry.get()) {
+            attachmentListView.setOnMouseClicked(me -> {
+                if (me.getClickCount() == 2) {
+                    Attachment attachment = attachmentListView.getSelectionModel()
+                            .getSelectedItem();
+                    if (!attachment.getContentType().startsWith("image")) {
+                        // First try to open the file with an internal Phoebus app
+                        AppResourceDescriptor defaultApp = ApplicationLauncherService.findApplication(attachment.getFile().toURI(), true, null);
+                        if (defaultApp != null) {
+                            defaultApp.create(attachment.getFile().toURI());
+                            return;
                         }
+
+                        // If not internal apps are found look for external apps
+                        String fileName = attachment.getFile().getName();
+                        String[] parts = fileName.split("\\.");
+                        if (parts.length == 1 || !ApplicationService.getExtensionsHandledByExternalApp().contains(parts[parts.length - 1])) {
+                            // If there is no app configured for the file type, then use the default configured for the OS/User
+                            // Note: Do not use Desktop API, as using Java AWT can hang Phoebus / JavaFX Applications
+                            try {
+                                String filePathString = attachment.getFile().toPath().toUri().toString();
+                                PhoebusApplication.INSTANCE.getHostServices().showDocument(filePathString);
+                            } catch (Exception e) {
+                                ExceptionDetailsErrorDialog.openError(Messages.PreviewOpenErrorTitle, Messages.PreviewOpenErrorBody, null);
+                            }
+                        }
+                    } else {
+                        showImageAttachment();
                     }
-                } else {
-                    showImageAttachment();
                 }
-            }
-        });
+            });
 
+            attachmentListView.setOnContextMenuRequested((e) -> {
+                ContextMenu contextMenu = new ContextMenu();
+                MenuItem menuItem = new MenuItem(Messages.DownloadSelected);
+                menuItem.setOnAction(actionEvent -> copySelectedAttachments());
+                menuItem.disableProperty().bind(Bindings.createBooleanBinding(selectedAttachments::isEmpty, selectedAttachments));
+                menuItem.setGraphic(ImageCache.getImageView(AttachmentsViewController.class.getResource("/icons/save.png")));
 
-        attachmentListView.setOnContextMenuRequested((e) -> {
-            ContextMenu contextMenu = new ContextMenu();
-            MenuItem menuItem = new MenuItem(Messages.DownloadSelected);
-            menuItem.setOnAction(actionEvent -> copySelectedAttachments());
-            menuItem.disableProperty().bind(Bindings.createBooleanBinding(selectedAttachments::isEmpty, selectedAttachments));
+                contextMenu.getItems().add(menuItem);
+                URI selectedResource = !selectedAttachments.isEmpty() ? selectedAttachments.getFirst().getFile().toURI() : null;
 
-            contextMenu.getItems().add(menuItem);
-            URI selectedResource = !selectedAttachments.isEmpty() ? selectedAttachments.get(0).getFile().toURI() : null;
-
-            if (selectedResource != null) {
-                contextMenu.getItems().add(new SeparatorMenuItem());
-                final List<AppResourceDescriptor> applications = ApplicationService.getApplications(selectedResource);
-                applications.forEach(app -> {
-                    MenuItem appMenuItem = new MenuItem(app.getDisplayName());
-                    appMenuItem.setGraphic(ImageCache.getImageView(app.getIconURL()));
-                    appMenuItem.setOnAction(actionEvent -> showImageAttachment());
-                    contextMenu.getItems().add(appMenuItem);
-                });
-            }
-            attachmentListView.setContextMenu(contextMenu);
-        });
+                if (selectedResource != null) {
+                    contextMenu.getItems().add(new SeparatorMenuItem());
+                    final List<AppResourceDescriptor> applications = ApplicationService.getApplications(selectedResource);
+                    applications.forEach(app -> {
+                        MenuItem appMenuItem = new MenuItem(app.getDisplayName());
+                        appMenuItem.setGraphic(ImageCache.getImageView(app.getIconURL()));
+                        appMenuItem.setOnAction(actionEvent -> showImageAttachment());
+                        contextMenu.getItems().add(appMenuItem);
+                    });
+                }
+                attachmentListView.setContextMenu(contextMenu);
+            });
+        }
 
         imagePreview.fitWidthProperty().bind(previewPane.widthProperty());
         imagePreview.fitHeightProperty().bind(previewPane.heightProperty());
@@ -248,19 +254,97 @@ public class AttachmentsViewController {
             this.attachments.setAll(attachmentsList);
             // Update UI
             if (!this.attachments.isEmpty()) {
-                attachmentListView.getSelectionModel().select(this.attachments.get(0));
+                attachmentListView.getSelectionModel().select(this.attachments.getFirst());
             }
         });
     }
 
-    private static class AttachmentRow extends ListCell<Attachment> {
+    /**
+     * A {@link ListCell} operating differently depending on whether user is editing
+     * a log entry or just viewing it.
+     * <p>
+     *     In edit mode the name of the attachment as displayed in the {@link ListView} is by default the
+     *     file name, which in some cases (e.g. paste from clipboard) is auto-generated. User may
+     *     edit this as desired, e.g. to give it a more descriptive name.
+     * </p>
+     * <p>
+     *     In view mode the {@link ListCell} instead supports a context menu and a double-click handler to
+     *     show the (image) attachment in the Image Viewer app. Editing is suppressed.
+     * </p>
+     */
+    private class AttachmentRow extends ListCell<Attachment> {
+
+        private final TextField textField = new TextField();
+
+        public AttachmentRow() {
+            if(isEditingLogEntry.get()) {
+                textField.setOnAction(e -> {
+                    if (isEditingLogEntry.get()) {
+                        String displayName = textField.getText().trim();
+                        if (!displayName.isEmpty()) {
+                            getItem().setDisplayName(displayName);
+                            commitEdit(getItem());
+                        } else {
+                            cancelEdit();
+                        }
+                        e.consume();
+                    }
+                });
+
+                textField.focusedProperty().addListener((obs, o, n) -> {
+                    if(!n){
+                        cancelEdit();
+                    }
+                });
+
+                textField.setOnKeyPressed(e -> {
+                    if (e.getCode() == KeyCode.ESCAPE) {
+                        cancelEdit();
+                        e.consume();
+                    }
+                });
+            }
+        }
+
+        @Override
+        public void startEdit() {
+            // Suppress editing when in view mode
+            if(isEditingLogEntry.get()){
+                super.startEdit();
+                textField.setText(getItem().getDisplayName());
+                setText(null);
+                setGraphic(textField);
+                textField.selectAll();
+                textField.requestFocus();
+            }
+        }
+
+        @Override
+        public void cancelEdit() {
+            super.cancelEdit();
+            setText(getItem().getDisplayName());
+            setGraphic(null);
+        }
+
+        @Override
+        public void commitEdit(Attachment attachment) {
+            super.commitEdit(attachment);
+            cancelEdit();
+            attachment.setDisplayName(textField.getText());
+        }
+
         @Override
         public void updateItem(Attachment attachment, boolean empty) {
             super.updateItem(attachment, empty);
-            if (empty)
-                setText("");
-            else {
-                setText(attachment.getName());
+            if (empty || attachment == null) {
+                setText(null);
+                setGraphic(null);
+            } else if (isEditing()) {
+                textField.setText(attachment.getDisplayName());
+                setGraphic(textField);
+            } else {
+                setText(attachment.getDisplayName());
+                setGraphic(null);
             }
         }
     }
@@ -361,7 +445,7 @@ public class AttachmentsViewController {
         Platform.runLater(() -> {
             attachmentListView.getSelectionModel().clearSelection();
             attachments.addAll(attachmentsList);
-            attachmentListView.getSelectionModel().select(attachmentsList.get(0));
+            attachmentListView.getSelectionModel().select(attachmentsList.getFirst());
         });
     }
 }

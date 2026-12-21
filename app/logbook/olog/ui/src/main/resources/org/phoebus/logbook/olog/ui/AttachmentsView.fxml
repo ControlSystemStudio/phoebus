@@ -23,22 +23,18 @@
   ~  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
   -->
 
-<SplitPane fx:id="splitPane" dividerPositions="0.3" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.phoebus.logbook.olog.ui.AttachmentsViewController">
-    <items>
-        <VBox>
-            <children>
-                <ListView fx:id="attachmentListView">
-                    <placeholder>
-                        <Label fx:id="placeholderLabel" text="%NoAttachments" />
-                    </placeholder>
-                </ListView>
-            </children>
-        </VBox>
-        <StackPane fx:id="previewPane">
-            <GridPane fx:id="noPreviewPane" visible="true" />
-            <ImageView fx:id="imagePreview" managed="false" preserveRatio="true" visible="false" />
-        </StackPane>
-    </items>
+<SplitPane fx:id="splitPane" dividerPositions="0.35" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.phoebus.logbook.olog.ui.AttachmentsViewController">
+    <VBox>
+        <ListView fx:id="attachmentListView" editable="true">
+            <placeholder>
+                <Label fx:id="placeholderLabel" text="%NoAttachments" />
+            </placeholder>
+        </ListView>
+    </VBox>
+    <StackPane fx:id="previewPane">
+        <GridPane fx:id="noPreviewPane" visible="true" />
+        <ImageView fx:id="imagePreview" managed="false" preserveRatio="true" visible="false" />
+    </StackPane>
     <VBox.margin>
         <Insets bottom="-10.0" left="-5.0" right="-5.0" top="-5.0" />
     </VBox.margin>
