@@ -345,13 +345,12 @@ abstract public class JFXBaseRepresentation<JFX extends Node, MW extends Widget>
             jfx_node.relocate(model_widget.propX().getValue(),
                     model_widget.propY().getValue());
             if (visible != null) {
-                if (Preferences.invisible_opacity !=1){
+                if (DisplayModel.invisible_widgets_visibility){
                     jfx_node.setVisible(toolkit.isEditMode() || visible.getValue());
 
                     if (toolkit.isEditMode() && !visible.getValue()) {
 
                         ColorAdjust effect = new ColorAdjust();
-                        effect.setBrightness(Preferences.invisible_opacity);
                         effect.setSaturation(-1.0);
                         jfx_node.setOpacity(Preferences.invisible_opacity);
                         jfx_node.setEffect(effect);

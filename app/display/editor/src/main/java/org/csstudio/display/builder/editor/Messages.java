@@ -53,6 +53,7 @@ public class Messages
                          FilePath,
                          FindWidget,
                          Grid,
+                         InvisibleWidgets,
                          LoadDisplay,
                          LoadDisplay_TT,
                          MacroEditButton,
