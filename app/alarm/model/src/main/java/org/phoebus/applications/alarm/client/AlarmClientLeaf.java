@@ -52,9 +52,9 @@ public class AlarmClientLeaf extends AlarmTreeItemWithState<ClientState> impleme
      *  a detached copy is used to send the request.
      *  @return {@link AlarmClientLeaf} with same configuration, but no parent
      */
-    public AlarmClientLeaf createDetachedCopy()
+    public AlarmClientLeaf createDetachedCopy(final String newName)
     {
-        final AlarmClientLeaf pv = new AlarmClientLeaf(null, getName());
+        final AlarmClientLeaf pv = new AlarmClientLeaf(null, newName);
         pv.setDescription(getDescription());
         pv.setEnabled(getEnabled());
         pv.setLatching(isLatching());
@@ -67,6 +67,14 @@ public class AlarmClientLeaf extends AlarmTreeItemWithState<ClientState> impleme
         pv.setCommands(new ArrayList<>(getCommands()));
         pv.setActions(new ArrayList<>(getActions()));
         return pv;
+    }
+
+    /** When requesting a configuration update,
+     *  a detached copy is used to send the request.
+     *  @return {@link AlarmClientLeaf} with same configuration, but no parent
+     */
+    public AlarmClientLeaf createDetachedCopy() {
+        return createDetachedCopy(getName());
     }
 
     /** @return Return description */
@@ -129,10 +137,11 @@ public class AlarmClientLeaf extends AlarmTreeItemWithState<ClientState> impleme
     public boolean setEnabledDate(final LocalDateTime enabled_date)
     {
         final EnabledState new_enabled_state = new EnabledState(enabled_date);
-        if ((enabled.equals(new_enabled_state)) || enabled_date.isBefore(LocalDateTime.now()) || enabled_date.isEqual(LocalDateTime.now())) {
+        if ((enabled.equals(new_enabled_state))
+                || enabled_date != null && enabled_date.isBefore(LocalDateTime.now())
+                || enabled_date != null && enabled_date.isEqual(LocalDateTime.now())) {
             return false;
         }
-        setEnabled(false);
         enabled = new_enabled_state;
         return true;
     }
