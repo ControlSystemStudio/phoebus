@@ -351,7 +351,6 @@ abstract public class JFXBaseRepresentation<JFX extends Node, MW extends Widget>
                     if (toolkit.isEditMode() && !visible.getValue()) {
 
                         ColorAdjust effect = new ColorAdjust();
-                        effect.setSaturation(-1.0);
                         jfx_node.setOpacity(Preferences.invisible_opacity);
                         jfx_node.setEffect(effect);
                     } else {
