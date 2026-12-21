@@ -1,9 +1,9 @@
 package org.csstudio.trends.databrowser3.ui.smoothview.filter;
 
 /**
- * Moving Average Filter implementation
+ * Moving Slope Average Filter implementation
  * <p>
- * Implements the FilterAlgorithm interface to provide moving average filtering
+ * Implements the FilterAlgorithm interface to provide moving slope filtering
  * for one-dimensional signals. This implementation uses prefix sum optimization
  * for O(n) time complexity.
  *
