@@ -4,6 +4,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+import org.phoebus.framework.nls.NLS;
 import org.phoebus.logbook.Attachment;
 import org.phoebus.logbook.AttachmentImpl;
 import org.phoebus.logbook.LogClient;
@@ -22,13 +23,7 @@ import org.phoebus.ui.javafx.ApplicationWrapper;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -45,7 +40,9 @@ public class LogEntryCalenderDemo extends ApplicationWrapper {
         OlogQueryManager ologQueryManager = OlogQueryManager.getInstance(tmp);
         ologQueryManager.getOrAddQuery(new OlogQuery("start=1 week&end=now"));
         SearchParameters searchParameters = new SearchParameters();
+        ResourceBundle resourceBundle = NLS.getMessages(Messages.class);
         FXMLLoader loader = new FXMLLoader();
+        loader.setResources(resourceBundle);
         loader.setLocation(this.getClass().getResource("LogEntryCalenderView.fxml"));
         loader.setControllerFactory(clazz -> {
             try {

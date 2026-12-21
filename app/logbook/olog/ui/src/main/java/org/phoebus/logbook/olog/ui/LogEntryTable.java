@@ -83,7 +83,7 @@ public class LogEntryTable implements AppInstance {
                         } else if (clazz.isAssignableFrom(LogPropertiesController.class)) {
                             return clazz.getConstructor().newInstance();
                         } else if (clazz.isAssignableFrom(AttachmentsViewController.class)) {
-                            return clazz.getConstructor().newInstance();
+                            return clazz.getConstructor(Boolean.class).newInstance(false);
                         } else if (clazz.isAssignableFrom(AttachmentsEditorController.class)) {
                             return clazz.getConstructor().newInstance();
                         } else if (clazz.isAssignableFrom(MergedLogEntryDisplayController.class)) {

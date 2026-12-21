@@ -15,6 +15,8 @@ public class AttachmentImpl implements Attachment {
     private final String contentType;
     private final Boolean thumbnail;
     private String id;
+    private String name;
+    private String displayName;
 
     private static final FileNameMap fileNameMap = URLConnection.getFileNameMap();
 
@@ -41,7 +43,17 @@ public class AttachmentImpl implements Attachment {
 
     @Override
     public String getName() {
-        return file.getName();
+        return name != null ? name : file.getName();
+    }
+
+    @Override
+    public void setDisplayName(String displayName) {
+        this.displayName = displayName;
+    }
+
+    @Override
+    public String getDisplayName() {
+        return displayName == null ? getName() : displayName;
     }
 
     @Override

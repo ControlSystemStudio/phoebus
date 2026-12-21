@@ -14,6 +14,7 @@ public class OlogAttachment implements Attachment {
     private final String contentType;
     private final Boolean thumbnail;
     private final Long fileSize;
+    private String displayName;
 
     private File file;
 
@@ -22,11 +23,22 @@ public class OlogAttachment implements Attachment {
         this.contentType = xml.getContentType();
         this.thumbnail = xml.getThumbnail();
         this.fileSize = xml.getFileSize();
+        this.displayName = xml.getFileName();
     }
 
     @Override
     public String getName() {
         return fileName;
+    }
+
+    @Override
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    @Override
+    public void setDisplayName(String displayName) {
+        this.displayName = displayName;
     }
 
     @Override
@@ -52,7 +64,7 @@ public class OlogAttachment implements Attachment {
 
     /*
      * (non-Javadoc)
-     * 
+     *
      * @see java.lang.Object#hashCode()
      */
     @Override
@@ -65,7 +77,7 @@ public class OlogAttachment implements Attachment {
 
     /*
      * (non-Javadoc)
-     * 
+     *
      * @see java.lang.Object#equals(java.lang.Object)
      */
     @Override

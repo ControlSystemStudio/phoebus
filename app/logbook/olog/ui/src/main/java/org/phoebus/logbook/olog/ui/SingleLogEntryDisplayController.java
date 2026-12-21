@@ -260,6 +260,7 @@ public class SingleLogEntryDisplayController extends HtmlAwareController {
                 fileAttachment.setContentType(attachment.getContentType());
                 fileAttachment.setThumbnail(false);
                 fileAttachment.setUniqueFilename(attachment.getName());
+                fileAttachment.setDisplayName(attachment.getDisplayName());
                 // Determine file extension, needed to support transition to Image Viewer app for image attachments
                 String fileExtension = "";
                 int indexOfLastDot = attachment.getName().lastIndexOf('.');

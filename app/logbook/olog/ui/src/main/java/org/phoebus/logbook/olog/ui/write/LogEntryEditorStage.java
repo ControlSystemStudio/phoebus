@@ -79,7 +79,7 @@ public class LogEntryEditorStage extends Stage {
                 } else if (clazz.isAssignableFrom(AttachmentsEditorController.class)) {
                     return clazz.getConstructor(LogEntry.class).newInstance(logEntry);
                 } else if (clazz.isAssignableFrom(AttachmentsViewController.class)) {
-                    return clazz.getConstructor().newInstance();
+                    return clazz.getConstructor(Boolean.class).newInstance(true);
                 } else if (clazz.isAssignableFrom(LogPropertiesEditorController.class)) {
                     return clazz.getConstructor(Collection.class).newInstance(logEntry.getProperties());
                 }

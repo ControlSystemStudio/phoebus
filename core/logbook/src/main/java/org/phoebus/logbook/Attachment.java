@@ -21,8 +21,17 @@ public interface Attachment {
      * @param id A unique id for the {@link Attachment}
      */
     default void setId(String id){}
-    
+
     String getName();
+
+    /**
+     * Sets the display name of the attachment. Default implementation does nothing.
+     * @param name New name
+     */
+    default void setDisplayName(String name){
+    }
+
+    String getDisplayName();
 
     File getFile();
 

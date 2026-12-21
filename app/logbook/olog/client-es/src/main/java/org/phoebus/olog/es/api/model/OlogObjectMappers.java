@@ -34,8 +34,8 @@ import java.util.Map;
  */
 public class OlogObjectMappers {
 
-    public static ObjectMapper logEntryDeserializer = new ObjectMapper();
-    public static ObjectMapper logEntrySerializer = new ObjectMapper();
+    public static ObjectMapper logEntryDeserializer;
+    public static ObjectMapper logEntrySerializer;
 
     static SimpleModule module = new SimpleModule("CustomModel", Version.unknownVersion());
     static SimpleAbstractTypeResolver resolver = new SimpleAbstractTypeResolver();
@@ -119,13 +119,16 @@ public class OlogObjectMappers {
         public OlogAttachment deserialize(JsonParser jp, DeserializationContext ctxt) throws JacksonException {
             try {
                 JsonNode node = ctxt.readTree(jp);
-                String id = node.get("id").asText();
-                String filename = node.get("filename").asText();
-                String fileMetadataDescription = node.get("fileMetadataDescription").asText();
+                String id = node.get("id").asString();
+                String filename = node.get("filename").asString();
+                String fileMetadataDescription = node.get("fileMetadataDescription").asString();
                 OlogAttachment a = new OlogAttachment();
                 a.setUniqueFilename(filename);
                 a.setId(id);
                 a.setContentType(fileMetadataDescription);
+                JsonNode displayNameNode = node.get("displayName");
+                // If service does not support displayName, fall back to file name
+                a.setDisplayName((displayNameNode != null && !displayNameNode.toString().equalsIgnoreCase("null"))? displayNameNode.asString() : filename);
                 return a;
             } catch (JacksonException e) {
                 throw e;
@@ -165,6 +168,7 @@ public class OlogObjectMappers {
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();
     }
+
 
 
     public interface AttachmentMixIn {

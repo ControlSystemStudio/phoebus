@@ -64,7 +64,7 @@ public class LogEntrySearchDemo extends ApplicationWrapper {
                 } else if (clazz.isAssignableFrom(LogPropertiesController.class)) {
                     return clazz.getConstructor().newInstance();
                 } else if (clazz.isAssignableFrom(AttachmentsViewController.class)) {
-                    return clazz.getConstructor().newInstance();
+                    return clazz.getConstructor(Boolean.class).newInstance(false);
                 } else if (clazz.isAssignableFrom(LogEntryCellController.class)) {
                     return clazz.getConstructor().newInstance();
                 } else if (clazz.isAssignableFrom(LogEntryDisplayController.class)) {
