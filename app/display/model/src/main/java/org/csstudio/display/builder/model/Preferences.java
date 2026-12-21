@@ -39,6 +39,10 @@ public class Preferences
     @Preference public static boolean enable_saved_on_comments;
     /** Preference setting */
     @Preference public static boolean enable_svg_rendering_resolution_factor;
+    /** Preference setting */
+    @Preference public static double invisible_opacity;
+    /** Preference setting */
+    @Preference public static boolean invisible_visibility_default;
 
     private static Macros macros;
 
