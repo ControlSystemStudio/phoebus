@@ -34,6 +34,12 @@ public enum FilterAlgorithms {
      * @see MovingAverageFilter
      */
     MOVING_AVERAGE_FILTER(MovingAverageFilter.class, "Moving Average"),
+    /**
+     * Moving slope filter implementation
+     *
+     * @see MovingSlopeFilter
+     */
+    MOVING_SLOPE_FILTER(MovingSlopeFilter.class, "Moving Slope"),
 
     /**
      * Gaussian filter implementation
