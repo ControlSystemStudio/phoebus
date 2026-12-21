@@ -12,27 +12,34 @@ import static org.phoebus.applications.alarm.AlarmSystem.logger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 import javafx.collections.FXCollections;
+import javafx.geometry.Insets;
+import javafx.scene.Node;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.layout.HBox;
 import org.phoebus.applications.alarm.AlarmSystem;
 import org.phoebus.applications.alarm.client.AlarmClient;
 import org.phoebus.applications.alarm.client.AlarmClientLeaf;
 import org.phoebus.applications.alarm.client.AlarmClientListener;
 import org.phoebus.applications.alarm.client.AlarmClientNode;
+import org.phoebus.applications.alarm.client.AlarmClientState;
 import org.phoebus.applications.alarm.model.AlarmTreeItem;
 import org.phoebus.applications.alarm.model.BasicState;
+import org.phoebus.applications.alarm.model.SeverityLevel;
 import org.phoebus.applications.alarm.ui.AlarmContextMenuHelper;
 import org.phoebus.applications.alarm.ui.AlarmUI;
 import org.phoebus.applications.alarm.ui.Messages;
@@ -55,9 +62,6 @@ import org.phoebus.util.text.CompareNatural;
 
 import javafx.application.Platform;
 import javafx.collections.ObservableList;
-import javafx.geometry.Insets;
-import javafx.scene.Cursor;
-import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -72,11 +76,8 @@ import javafx.scene.image.ImageView;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.TransferMode;
-import javafx.scene.layout.Background;
-import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.CornerRadii;
-import javafx.scene.paint.Color;
+
 
 /** Tree-based UI for alarm configuration
  *
@@ -92,36 +93,52 @@ import javafx.scene.paint.Color;
  *  exception to this is itemUpdated, which adds to a queue of
  *  items to be updated which is then regularly processed.
  *
+ *  <p>When the tree is loading, we wait until we have caught up to all
+ *  the incoming updates from Kafka before rendering the tree. This
+ *  is primarily to avoid 2 issues: firstly, the tree can be slow to
+ *  render due to how many updates are occuring especially if
+ *  displaying via a remote desktop (ssh-X). Secondly, the way the
+ *  tree loads can be visually confusing due to the order of the
+ *  messages from Kafka not necessarily being a logical order.
+ *
+ *  <p>The alarm tree view thus starts in stages:
+ *  1) Register model listener
+ *  2) Wait for model to receive the bulk of initial additions and
+ *     removals (loading state) - add/remove/update listener methods
+ *     do nothing while the model is in the loading state
+ *  3) Render the initial model to the UI
+ *  4) The add/remove/update listeners now handle incoming changes
+ *     and update the UI accordingly
+ *
  *  @author Kay Kasemir
  */
 @SuppressWarnings("nls")
 public class AlarmTreeView extends BorderPane implements AlarmClientListener
 {
-    private final Label no_server = AlarmUI.createNoServerLabel();
+    private enum AlarmFilter
+    {
+        DISABLED(leaf -> !leaf.isEnabled()),
+        OK(leaf -> leaf.isEnabled() && leaf.getState().severity == SeverityLevel.OK),
+        ACTIVE(leaf -> leaf.getState().severity.isActive()),
+        ACKNOWLEDGED(leaf -> leaf.getState().severity.isAcknowledged());
+
+        final Predicate<AlarmClientLeaf> predicate;
+
+        AlarmFilter(final Predicate<AlarmClientLeaf> predicate)
+        {
+            this.predicate = predicate;
+        }
+    }
+
+    private final Label alarm_client_state_label = AlarmUI.createAlarmClientStateLabel();
+
     private final TreeView<AlarmTreeItem<?>> tree_view = new TreeView<>();
 
     /** Model with current alarm tree, sends updates */
     private final AlarmClient model;
-    private final String itemName;
 
-    /** Latch for initially pausing model listeners
-     *
-     *  Imagine a large alarm tree that changes.
-     *  The alarm table can periodically display the current
-     *  alarms, it does not need to display every change right away.
-     *  The tree on the other hand must reflect every added or removed item,
-     *  because updates cannot be applied once the tree structure gets out of sync.
-     *  When the model is first started, there is a flurry of additions and removals,
-     *  which arrive in the order in which the tree was generated, not necessarily
-     *  in the order they're laid out in the hierarchy.
-     *  These can be slow to render, especially if displaying via a remote desktop (ssh-X).
-     *  The alarm tree view thus starts in stages:
-     *  1) Wait for model to receive the bulk of initial additions and removals
-     *  2) Add listeners to model changes, but block them via this latch
-     *  3) Represent the initial model
-     *  4) Release this latch to handle changes (blocked and those that arrive from now on)
-     */
-    private final CountDownLatch block_item_changes = new CountDownLatch(1);
+    /** Item name that should be expanded and focused */
+    private final String itemName;
 
     /** Map from alarm tree path to view's TreeItem */
     private final Map<String, TreeItem<AlarmTreeItem<?>>> path2view = new HashMap<>();
@@ -135,24 +152,11 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
     /** Throttle [5Hz] used for updates of existing items */
     private final UpdateThrottle throttle = new UpdateThrottle(200, TimeUnit.MILLISECONDS, this::performUpdates);
 
-    /** Cursor change doesn't work on Mac, so add indicator to toolbar */
-    private final Label changing = new Label("Loading...");
-
-    /** Is change indicator shown, and future been submitted to clear it? */
-    private final AtomicReference<ScheduledFuture<?>> ongoing_change = new AtomicReference<>();
-
-    /** Clear the change indicator */
-    private final Runnable clear_change_indicator = () ->
-        Platform.runLater(() ->
-        {
-            logger.log(Level.INFO, "Alarm tree changes end");
-            ongoing_change.set(null);
-            setCursor(null);
-            final ObservableList<Node> items = getToolbar().getItems();
-            items.remove(changing);
-        });
-
     private final TextField searchBox;
+
+    private final List<ToggleButton> filterButtons = new ArrayList<>();
+
+    private final Set<AlarmFilter> activeFilters = EnumSet.noneOf(AlarmFilter.class);
 
     // Javadoc for TreeItem shows example for overriding isLeaf() and getChildren()
     // to dynamically create TreeItem as TreeView requests information.
@@ -173,15 +177,12 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
     /**
      * @param model Model to represent. Must <u>not</u> be running, yet
-     * @param itemName item name that may be expanded or given focus
+     * @param itemName item name that should be expanded and focused
      */
     public AlarmTreeView(final AlarmClient model, final String itemName)
     {
         if (model.isRunning())
             throw new IllegalStateException();
-
-        changing.setTextFill(Color.WHITE);
-        changing.setBackground(new Background(new BackgroundFill(Color.BLUE, CornerRadii.EMPTY, Insets.EMPTY)));
 
         this.model = model;
         this.itemName = itemName;
@@ -194,6 +195,11 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
         searchBox.setPromptText(Messages.searchByPv);
         searchBox.setPrefWidth(300);
 
+        addFilterButton(ImageCache.getImageView(AlarmUI.class, "/icons/filter_disabled.png"), AlarmFilter.DISABLED, Messages.filterDisabledAlarmsTooltip, "left-pill");
+        addFilterButton(ImageCache.getImageView(AlarmUI.class, "/icons/filter_ok.png"), AlarmFilter.OK, Messages.filterOkAlarmsTooltip, "center-pill");
+        addFilterButton(ImageCache.getImageView(AlarmUI.class, "/icons/filter_active.png"), AlarmFilter.ACTIVE, Messages.filterActiveAlarmsTooltip, "center-pill");
+        addFilterButton(ImageCache.getImageView(AlarmUI.class, "/icons/filter_ack.png"), AlarmFilter.ACKNOWLEDGED, Messages.filterAcknowledgedAlarmsTooltip, "right-pill");
+
         setTop(createToolbar(searchBox));
         setCenter(tree_view);
 
@@ -201,77 +207,22 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
         addClickSupport();
         addDragSupport();
 
-        if (AlarmSystem.alarm_tree_startup_ms <= 0)
-        {
-            // Original implementation:
-            // Create initial (empty) representation,
-            // register listener, then model gets started
-            block_item_changes.countDown();
-            tree_view.setRoot(createViewItem(model.getRoot()));
-            model.addListener(AlarmTreeView.this);
-        }
-        else
-            UpdateThrottle.TIMER.schedule(this::startup, AlarmSystem.alarm_tree_startup_ms, TimeUnit.MILLISECONDS);
+        model.addListener(AlarmTreeView.this);
 
         // Caller will start the model once we return from constructor
-    }
-
-    private void startup()
-    {
-        // Waited for model to receive the bulk of initial additions and removals...
-        Platform.runLater(() ->
-        {
-            if (! model.isRunning())
-            {
-                logger.log(Level.WARNING, model.getRoot().getName() + " was disposed while waiting for alarm tree startup");
-                return;
-            }
-            // Listen to model changes, but they're blocked,
-            // so this blocks model changes from now on
-            model.addListener(AlarmTreeView.this);
-
-            // Represent model that should by now be fairly complete
-            tree_view.setRoot(createViewItem(model.getRoot()));
-
-            // expand tree item if is matches item name
-            if (tree_view.getRoot() != null && itemName != null) {
-                for (TreeItem treeItem : tree_view.getRoot().getChildren()) {
-                    if (((AlarmTreeItem<?>) treeItem.getValue()).getName().equals(itemName)) {
-                        expandAlarms(treeItem);
-                        break;
-                    }
-                }
-            }
-
-            // Set change indicator so that it clears when there are no more changes
-            indicateChange();
-            showServerState(model.isServerAlive());
-
-            // Un-block to handle changes from now on
-            block_item_changes.countDown();
-        });
     }
 
     private ToolBar createToolbar(TextField searchBox)
     {
         final Button collapse = new Button("",
                 ImageCache.getImageView(AlarmUI.class, "/icons/collapse.png"));
-        collapse.setTooltip(new Tooltip("Collapse alarm tree"));
-        collapse.setOnAction(event ->
-        {
-            for (TreeItem<AlarmTreeItem<?>> sub : tree_view.getRoot().getChildren())
-                sub.setExpanded(false);
-        });
+        collapse.setTooltip(new Tooltip(Messages.collapseAlarmTree));
+        collapse.setOnAction(event -> expandOrCollapseSelection(false));
 
-        final Button show_alarms = new Button("",
-                ImageCache.getImageView(AlarmUI.class, "/icons/expand_alarms.png"));
-        show_alarms.setTooltip(new Tooltip("Expand alarm tree to show active alarms"));
-        show_alarms.setOnAction(event -> expandAlarms(tree_view.getRoot()));
-
-        final Button show_disabled = new Button("",
-                ImageCache.getImageView(AlarmUI.class, "/icons/expand_disabled.png"));
-        show_disabled.setTooltip(new Tooltip("Expand alarm tree to show disabled PVs"));
-        show_disabled.setOnAction(event -> expandDisabledPVs(tree_view.getRoot()));
+        final Button expand = new Button("",
+                ImageCache.getImageView(AlarmUI.class, "/icons/expand.png"));
+        expand.setTooltip(new Tooltip(Messages.expandAlarmTree));
+        expand.setOnAction(event -> expandOrCollapseSelection(true));
 
         final Button searchButton = new Button(Messages.search);
 
@@ -286,7 +237,12 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             }
         });
 
-        return new ToolBar(searchBox, searchButton, no_server, changing, ToolbarHelper.createSpring(), collapse, show_alarms, show_disabled);
+        final HBox filterBox = new HBox();
+        filterBox.getChildren().addAll(filterButtons);
+
+        alarm_client_state_label.setPadding(new Insets(3));
+
+        return new ToolBar(searchBox, searchButton, filterBox, alarm_client_state_label, ToolbarHelper.createSpring(), collapse, expand);
     }
 
     ToolBar getToolbar()
@@ -305,9 +261,11 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
         for (final AlarmTreeItem<?> child : item.getValue().getChildren())
         {
             final TreeItem<AlarmTreeItem<?>> childItem = path2view.get(child.getPathName());
+            if (childItem == null) {
+                continue;
+            }
 
             final boolean shouldDisplay = propagateVisibilityDownTree(childItem);
-
             if (shouldDisplay)
             {
                 final boolean doesNotHaveChildAlready = item.getChildren().stream()
@@ -317,9 +275,7 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
                     addChildToParent(item, childItem);
             }
             else
-                item.getChildren().removeIf(
-                        alarmTreeItemTreeItem -> alarmTreeItemTreeItem.getValue() == child
-                );
+                item.getChildren().remove(childItem);
         }
 
         return shouldDisplay(item);
@@ -343,6 +299,9 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
         final TreeItem<AlarmTreeItem<?>> currentParent = item.getParent();
         final TreeItem<AlarmTreeItem<?>> actualParent = path2view.get(modelParent.getPathName());
+        if (actualParent == null) {
+            return;
+        }
 
         final boolean shouldDisplay = shouldDisplay(item);
         if (shouldDisplay && currentParent == null)
@@ -361,8 +320,32 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
     private boolean shouldDisplay(final TreeItem<AlarmTreeItem<?>> item)
     {
-        return (searchBox.getText().isEmpty() || !item.getChildren().isEmpty())
-                || item.getValue() instanceof AlarmClientLeaf && item.getValue().getName().toLowerCase().contains(searchBox.getText().toLowerCase());
+        final boolean hasVisibleChildren = !item.getChildren().isEmpty();
+        if (hasVisibleChildren) {
+            return true;
+        }
+
+        // Always show components with no children... unfortunate tradeoff; otherwise they would never be shown because
+        // they don't have any leaf to match the filters
+        final boolean isEmptyComponent = item.getValue() instanceof final AlarmClientNode node && node.getChildren().isEmpty();
+        if (isEmptyComponent) {
+            return true;
+        }
+
+        // At this point, the item must match both the search and the filter to be displayed
+        final boolean matchesSearch = searchBox.getText().isEmpty() || item.getValue() instanceof final AlarmClientLeaf leaf
+                && leaf.getName().toLowerCase().contains(searchBox.getText().toLowerCase());
+        if (!matchesSearch) {
+            return false;
+        }
+
+        boolean matchesAnyFilter = activeFilters.isEmpty(); // no filters selected = show everything
+        for (final AlarmFilter filter : activeFilters) {
+            final boolean matchesFilter = item.getValue() instanceof final AlarmClientLeaf leaf && filter.predicate.test(leaf);
+            matchesAnyFilter = matchesAnyFilter || matchesFilter;
+        }
+
+        return matchesAnyFilter;
     }
 
     /**
@@ -384,42 +367,41 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             items.add(index, view_item);
     }
 
-    private void expandAlarms(final TreeItem<AlarmTreeItem<?>> node)
-    {
-        if (node.isLeaf())
-            return;
-
-        // Always expand the root, which itself is not visible,
-        // but this will show all the top-level elements.
-        // In addition, expand those items which are in active alarm.
-        final boolean expand = node.getValue().getState().severity.isActive() ||
-                               node == tree_view.getRoot();
-        node.setExpanded(expand);
-        for (TreeItem<AlarmTreeItem<?>> sub : node.getChildren())
-            expandAlarms(sub);
-    }
-
-    /** @param node Subtree node where to expand disabled PVs
-     *  @return Does subtree contain disabled PVs?
+    /** Collapses or expands (depending on the value of expand) the
+     *  given component, plus all of its children recursively.
      */
-    private boolean expandDisabledPVs(final TreeItem<AlarmTreeItem<?>> node)
+    private void expandOrCollapse(final TreeItem<AlarmTreeItem<?>> component, final boolean expand)
     {
-        if (node != null  &&  (node.getValue() instanceof AlarmClientLeaf))
-        {
-            AlarmClientLeaf pv = (AlarmClientLeaf) node.getValue();
-            if (! pv.isEnabled())
-                return true;
+        if (component != tree_view.getRoot()) {
+            component.setExpanded(expand);
         }
 
-        // Always expand the root, which itself is not visible,
-        // but this will show all the top-level elements.
-        // In addition, expand those items which contain disabled PV.
-        boolean expand = node == tree_view.getRoot();
-        for (TreeItem<AlarmTreeItem<?>> sub : node.getChildren())
-            if (expandDisabledPVs(sub))
-                expand = true;
-        node.setExpanded(expand);
-        return expand;
+        final List<AlarmTreeItem<?>> children = component.getValue().getChildren();
+        if (!children.isEmpty()) {
+            for (final AlarmTreeItem<?> child : children) {
+                // We use path2view.get because component might have hidden children, which we still want to expand/collapse
+                final TreeItem<AlarmTreeItem<?>> view_item = path2view.get(child.getPathName());
+                if (view_item != null) {
+                    expandOrCollapse(view_item, expand);
+                }
+            }
+        }
+    }
+
+    /** Reads the selection and collapses or expands (depending on the
+     *  value of expand) the selected components. If leaf nodes are
+     *  selected, their parents are collapsed.
+     */
+    private void expandOrCollapseSelection(final boolean expand) {
+        // We clone the selection because we might be about to modify it
+        final List<TreeItem<AlarmTreeItem<?>>> selected = tree_view.getSelectionModel().getSelectedItems().stream().toList();
+        if (selected.isEmpty()) {
+            expandOrCollapse(tree_view.getRoot(), expand);
+        } else {
+            for (final TreeItem<AlarmTreeItem<?>> item : selected) {
+                expandOrCollapse(item.getValue() instanceof AlarmClientLeaf ? item.getParent() : item, expand);
+            }
+        }
     }
 
     private TreeItem<AlarmTreeItem<?>> createViewItem(final AlarmTreeItem<?> model_item)
@@ -437,43 +419,45 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
         return view_item;
     }
 
-    /** Called when an item is added/removed to tell user
-     *  that there are changes to the tree structure,
-     *  may not make sense to interact with the tree right now.
-     *
-     *  <p>Resets on its own after 1 second without changes.
-     */
-    private void indicateChange()
-    {
-        final ScheduledFuture<?> previous = ongoing_change.getAndSet(UpdateThrottle.TIMER.schedule(clear_change_indicator, 1, TimeUnit.SECONDS));
-        if (previous == null)
-        {
-            logger.log(Level.INFO, "Alarm tree changes start");
-            setCursor(Cursor.WAIT);
-            final ObservableList<Node> items = getToolbar().getItems();
-            if (! items.contains(changing))
-                items.add(3, changing);
-        }
-        else
-            previous.cancel(false);
-    }
-
-    /** @param alive Have we seen server messages? */
-    private void showServerState(final boolean alive)
-    {
-        final ObservableList<Node> items = getToolbar().getItems();
-        items.remove(no_server);
-        if (! alive)
-            // Place left of spring, collapse, expand_alarms,
-            // i.e. right of potential AlarmConfigSelector
-            items.add(items.size()-3, no_server);
-    }
-
     // AlarmClientModelListener
     @Override
-    public void serverStateChanged(final boolean alive)
+    public void alarmClientStateChanged(final AlarmClientState oldState, final AlarmClientState state)
     {
-        Platform.runLater(() -> showServerState(alive));
+        if (oldState == AlarmClientState.LOADING && state == AlarmClientState.CONNECTED) {
+            // Finished loading initial flurry of updates
+
+            final CountDownLatch done = new CountDownLatch(1);
+            Platform.runLater(() -> {
+                // Represent model that should by now be fairly complete
+                tree_view.setRoot(createViewItem(model.getRoot()));
+
+                // expand tree item if is matches item name
+                if (tree_view.getRoot() != null && itemName != null) {
+                    for (final TreeItem<AlarmTreeItem<?>> treeItem : tree_view.getRoot().getChildren()) {
+                        if (treeItem.getValue().getName().equals(itemName)) {
+                            expandOrCollapse(treeItem, true);
+                            break;
+                        }
+                    }
+                }
+                done.countDown();
+            });
+
+            // Wait until initial tree is displayed before we process new messages
+            try
+            {
+                done.await();
+            }
+            catch (final InterruptedException ex)
+            {
+                logger.log(Level.WARNING, "Interrupted while waiting for initial tree to be created", ex);
+            }
+        }
+
+        Platform.runLater(() -> {
+            alarm_client_state_label.setBackground(AlarmUI.getAlarmClientStateBackground(state));
+            alarm_client_state_label.setText(state.getDisplayName());
+        });
     }
 
     // AlarmClientModelListener
@@ -490,31 +474,16 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
         // NOP
     }
 
-    /** Block until changes to items should be shown */
-    private void blockItemChanges()
-    {
-        try
-        {
-            block_item_changes.await();
-        }
-        catch (InterruptedException ex)
-        {
-            logger.log(Level.WARNING, "Blocker for item changes got interrupted", ex);
-        }
-    }
-
     // AlarmClientModelListener
     @Override
     public void itemAdded(final AlarmTreeItem<?> item)
     {
-        blockItemChanges();
+        if (model.getState().isInitialState())
+            return;
 
         final CountDownLatch done = new CountDownLatch(1);
-
         Platform.runLater(() ->
         {
-            indicateChange();
-
             // Parent must already exist
             final AlarmTreeItem<BasicState> model_parent = item.getParent();
             final TreeItem<AlarmTreeItem<?>> view_parent = path2view.get(model_parent.getPathName());
@@ -526,13 +495,16 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             final TreeItem<AlarmTreeItem<?>> view_item = createViewItem(item);
 
             propagateVisibilityUpTree(view_item);
+            // Special case: 1 - empty component added, 2 - alarm added to that component. If the filter
+            // does not match the leaf, the component should now be hidden... but propagateVisibilityUpTree
+            // short circuits, so the parent's visibility is never updated
+            propagateVisibilityUpTree(view_parent);
+
             done.countDown();
         });
 
-        // Waiting on the UI thread throttles the model's updates
-        // to a rate that the UI can handle.
-        // The result is a slower startup when loading the model,
-        // but keeping the UI responsive
+        // Processing UI add/remove updates one-at-a-time prevents a whole host of potential
+        // race conditions and throttles large batches of updates to a rate that the UI can handle
         try
         {
             done.await();
@@ -547,13 +519,12 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
     @Override
     public void itemRemoved(final AlarmTreeItem<?> item)
     {
-        blockItemChanges();
+        if (model.getState().isInitialState())
+            return;
 
         final CountDownLatch done = new CountDownLatch(1);
         Platform.runLater(() ->
         {
-            indicateChange();
-
             // Remove item and all sub-items from model2ui
             final TreeItem<AlarmTreeItem<?>> view_item = removeViewItems(item);
             if (view_item == null)
@@ -573,10 +544,8 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             done.countDown();
         });
 
-        // Waiting on the UI thread throttles the model's updates
-        // to a rate that the UI can handle.
-        // The result is a slower startup when loading the model,
-        // but keeping the UI responsive
+        // Processing UI add/remove updates one-at-a-time prevents a whole host of potential
+        // race conditions and throttles large batches of updates to a rate that the UI can handle
         try
         {
             done.await();
@@ -604,7 +573,9 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
     @Override
     public void itemUpdated(final AlarmTreeItem<?> item)
     {
-        blockItemChanges();
+        if (model.getState().isInitialState()) {
+            return;
+        }
 
         // UI update of existing item, i.e.
         //  Platform.runLater(() -> TreeHelper.triggerTreeItemRefresh(view_item));
@@ -678,11 +649,15 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
                     path2view.put(value.getPathName(), update);
                     parent.getChildren().set(index, update);
                 }
+
+                propagateVisibilityUpTree(path2view.get(view_item.getValue().getPathName()));
             }
 
             // Restore selection
             tree_view.getSelectionModel().clearSelection();
-            updatedSelectedItems.forEach(item -> tree_view.getSelectionModel().select(item));
+            updatedSelectedItems.stream()
+                    .filter(item -> item.getParent() != null)
+                    .forEach(item -> tree_view.getSelectionModel().select(item));
         });
     }
 
@@ -797,6 +772,23 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             db.setContent(content);
             event.consume();
         });
+    }
+
+    private void addFilterButton(final Node graphic, final AlarmFilter filter, final String tooltip, final String pillClass)
+    {
+        final ToggleButton toggleButton = new ToggleButton();
+        toggleButton.setGraphic(graphic);
+        toggleButton.setTooltip(new Tooltip(tooltip));
+        toggleButton.getStyleClass().add(pillClass);
+        toggleButton.selectedProperty().addListener(_ -> {
+            if (toggleButton.isSelected()) {
+                activeFilters.add(filter);
+            } else {
+                activeFilters.remove(filter);
+            }
+            propagateVisibilityDownTree(tree_view.getRoot());
+        });
+        filterButtons.add(toggleButton);
     }
 
     private static void dumpTree(final TreeItem<AlarmTreeItem<?>> item)
