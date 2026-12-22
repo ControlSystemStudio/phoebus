@@ -144,7 +144,7 @@ public class EditorGUI
             editor.getUndoableActionManager().undoLast();
         else if (meta  &&  code == KeyCode.Y)
             editor.getUndoableActionManager().redoLast();
-        else if (meta  &&  code == KeyCode.G)
+        else if (meta  &&  code == KeyCode.R)
             editor.runDisplay(this);
         else if (in_editor  &&  meta  &&  code == KeyCode.C)
             editor.copyToClipboard();
