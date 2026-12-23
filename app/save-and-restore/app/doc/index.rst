@@ -96,8 +96,7 @@ Brief description of all items in the context menu (details on actions are outli
 * New Configuration - create a new configuration in a folder.
 * New Snapshot - crate a new snapshot based on a configuration.
 * New Composite Snapshot - create a new composite snapshot in a folder.
-* Restore from client - restore a snapshot or composite snapshot from the client application.
-* Restore from service - restore a snapshot or composite snapshot from the service.
+* Restore - restore a snapshot or composite snapshot.
 * Edit - edit a configuration.
 * Find references - locates composite snapshot nodes referencing the selected node.
 * Rename - rename a folder.
