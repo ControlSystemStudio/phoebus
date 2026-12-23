@@ -227,7 +227,7 @@ public class SearchResultTableViewController extends SaveAndRestoreBaseControlle
             restoreMenuItem.configure();
         });
 
-        contextMenu.getItems().addAll(loginMenuItem, tagGoldenMenuItem, tagMenuItem, restoreMenuItem); //restoreFromClientMenuItem, restoreFromServiceMenuItem);
+        contextMenu.getItems().addAll(loginMenuItem, tagGoldenMenuItem, tagMenuItem, restoreMenuItem);
 
         resultTableView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         resultTableView.setContextMenu(contextMenu);
