@@ -519,11 +519,10 @@ public class SaveAndRestoreService implements WebSocketMessageHandler {
     }
 
     /**
-     * @return <code>false</code> if user is not yet authenticated or is not
-     * authorized to call restore operations on the server.
+     * @return An empty {@link Optional} if user is not yet authenticated, otherwise a value
+     * indicating if user is authorized to call server side restore operations.
      */
     public Optional<Boolean> serverRestoreAuthorized(){
         return saveAndRestoreClient.serverRestoreAuthorized();
     }
-
 }

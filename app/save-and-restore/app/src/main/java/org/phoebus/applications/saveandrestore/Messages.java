@@ -146,6 +146,7 @@ public class Messages {
     public static String restoreFailedPVs;
     public static String restoreFromClient;
     public static String restoreFromService;
+    public static String restoreModeInvalid;
     public static String SaveAndRestore;
     public static String saveFilter;
 

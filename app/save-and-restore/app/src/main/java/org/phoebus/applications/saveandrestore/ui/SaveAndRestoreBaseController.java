@@ -21,11 +21,13 @@ package org.phoebus.applications.saveandrestore.ui;
 
 import javafx.beans.property.SimpleStringProperty;
 import org.phoebus.applications.saveandrestore.model.authentication.SaveAndRestoreAuthenticationScope;
+import org.phoebus.framework.jobs.JobManager;
 import org.phoebus.security.store.SecureStore;
 import org.phoebus.security.tokens.ScopedAuthenticationToken;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -77,4 +79,24 @@ public abstract class SaveAndRestoreBaseController {
      * @return <code>false</code> if tab contains unsaved data, otherwise <code>true</code>
      */
     public abstract boolean doCloseCheck();
+
+    /**
+     * Checks if user is authorized to perform server side restore.
+     * @param callback {@link Consumer} called when check with service returns (or fails). Called with
+     *                                 <code>true</code> if user may call server side restore.
+     */
+    public void checkServerRestoreAuthorization(Consumer<Boolean> callback) {
+        if(getUserIdentity().get() == null) {
+            callback.accept(false);
+            return;
+        }
+        JobManager.schedule("Add restore menu item", monitor -> {
+            try {
+                Optional<Boolean> serverRestoreAuthorized = saveAndRestoreService.serverRestoreAuthorized();
+                callback.accept(serverRestoreAuthorized.orElse(false));
+            } catch (Exception e) {
+                callback.accept(false);
+            }
+        });
+    }
 }

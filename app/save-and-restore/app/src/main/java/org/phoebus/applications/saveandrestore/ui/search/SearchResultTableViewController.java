@@ -44,13 +44,9 @@ import org.phoebus.applications.saveandrestore.model.search.SearchResult;
 import org.phoebus.applications.saveandrestore.model.websocket.SaveAndRestoreMessageType;
 import org.phoebus.applications.saveandrestore.model.websocket.SaveAndRestoreWebSocketMessageHandler;
 import org.phoebus.applications.saveandrestore.ui.ImageRepository;
-import org.phoebus.applications.saveandrestore.ui.RestoreMode;
 import org.phoebus.applications.saveandrestore.ui.SaveAndRestoreBaseController;
 import org.phoebus.applications.saveandrestore.ui.SaveAndRestoreService;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.LoginMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.RestoreFromClientMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.RestoreFromServiceMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.TagGoldenMenuItem;
+import org.phoebus.applications.saveandrestore.ui.contextmenu.*;
 import org.phoebus.applications.saveandrestore.ui.snapshot.tag.TagUtil;
 import org.phoebus.applications.saveandrestore.ui.snapshot.tag.TagWidget;
 import org.phoebus.core.websocket.common.WebSocketMessage;
@@ -204,16 +200,10 @@ public class SearchResultTableViewController extends SaveAndRestoreBaseControlle
         addTagMenuItem.setOnAction(event -> TagUtil.addTag(resultTableView.getSelectionModel().getSelectedItems()));
         tagMenuItem.getItems().add(addTagMenuItem);
 
-        RestoreFromClientMenuItem restoreFromClientMenuItem = new RestoreFromClientMenuItem(this, selectedItemsProperty,
+        RestoreMenuItem restoreMenuItem = new RestoreMenuItem(this, selectedItemsProperty,
                 () -> {
                     disableUi.set(true);
-                    RestoreUtil.restore(RestoreMode.CLIENT_RESTORE, saveAndRestoreService, selectedItemsProperty.get(0), () -> disableUi.set(false));
-                });
-
-        RestoreFromServiceMenuItem restoreFromServiceMenuItem = new RestoreFromServiceMenuItem(this, selectedItemsProperty,
-                () -> {
-                    disableUi.set(true);
-                    RestoreUtil.restore(RestoreMode.SERVICE_RESTORE, saveAndRestoreService, selectedItemsProperty.get(0), () -> disableUi.set(false));
+                    RestoreUtil.restore(saveAndRestoreService, selectedItemsProperty.getFirst(), () -> disableUi.set(false));
                 });
 
         contextMenu.setOnShowing(event -> {
@@ -234,12 +224,10 @@ public class SearchResultTableViewController extends SaveAndRestoreBaseControlle
                         });
                 TagUtil.configureGoldenItem(resultTableView.getSelectionModel().getSelectedItems(), tagGoldenMenuItem);
             }
-
-            restoreFromClientMenuItem.configure();
-            restoreFromServiceMenuItem.configure();
+            restoreMenuItem.configure();
         });
 
-        contextMenu.getItems().addAll(loginMenuItem, tagGoldenMenuItem, tagMenuItem, restoreFromClientMenuItem, restoreFromServiceMenuItem);
+        contextMenu.getItems().addAll(loginMenuItem, tagGoldenMenuItem, tagMenuItem, restoreMenuItem); //restoreFromClientMenuItem, restoreFromServiceMenuItem);
 
         resultTableView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         resultTableView.setContextMenu(contextMenu);

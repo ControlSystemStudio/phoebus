@@ -682,7 +682,6 @@ public class SaveAndRestoreClientImpl implements SaveAndRestoreClient {
             if (response.statusCode() != 200) {
                 return Optional.of(false);
             }
-
             return Optional.of(OBJECT_MAPPER.readValue(response.body(), Boolean.class));
         } catch (Exception e) {
             throw new RuntimeException(e);

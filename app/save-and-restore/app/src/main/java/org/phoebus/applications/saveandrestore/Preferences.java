@@ -18,6 +18,7 @@
 
 package org.phoebus.applications.saveandrestore;
 
+import org.phoebus.applications.saveandrestore.ui.RestoreMode;
 import org.phoebus.framework.preferences.AnnotatedPreferences;
 import org.phoebus.framework.preferences.Preference;
 
@@ -61,7 +62,7 @@ public class Preferences {
      * Default restore mode
      */
     @Preference
-    public static String default_restore_mode;
+    public static RestoreMode default_restore_mode;
 
     /**
      * Allow empty descriptions / comments in SaR nodes

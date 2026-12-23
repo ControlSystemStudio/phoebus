@@ -510,14 +510,6 @@ public class SnapshotController extends SaveAndRestoreBaseController
         toggleGroup.selectedToggleProperty().addListener((obs, o, n) ->
                 snapshotModeProperty.set((SnapshotMode) n.getUserData()));
 
-        try {
-            restoreModeProperty.set(RestoreMode.valueOf(Preferences.default_restore_mode.toUpperCase()));
-        } catch (IllegalArgumentException e) {
-            LOGGER.log(Level.WARNING, "Unknown restore mode \"" + Preferences.default_restore_mode + "\", defaulting to " + RestoreMode.CLIENT_RESTORE);
-            restoreModeProperty.set(RestoreMode.CLIENT_RESTORE);
-        }
-        checkRestoreMode();
-
         snapshotTableView.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         snapshotTableView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         snapshotTableView.getStylesheets().add(SnapshotController.class.getResource("/save-and-restore-style.css").toExternalForm());
@@ -666,6 +658,8 @@ public class SnapshotController extends SaveAndRestoreBaseController
         snapshotUtil = new SnapshotUtil();
 
         saveAndRestoreService.addSaveAndRestoreWebSocketMessageHandler(this);
+
+        checkRestoreMode();
     }
 
     private void updateUi() {
@@ -1647,11 +1641,20 @@ public class SnapshotController extends SaveAndRestoreBaseController
     }
 
     /**
+     * Checks the {@link Preferences#default_restore_mode} setting. If not set or set to
      * If preference is set to {@link RestoreMode#SERVICE_RESTORE}, this method will check with
      * the service if the current user is authorized to perform server side restore. If not authorized,
      * UI elements are updated accordingly.
      */
     private void checkRestoreMode(){
+        if(Preferences.default_restore_mode == null){
+            LOGGER.log(Level.WARNING, "Restore mode not set or invalid, falling back to " + RestoreMode.CLIENT_RESTORE.name());
+            restoreModeProperty.set(RestoreMode.CLIENT_RESTORE);
+        }
+        else{
+            restoreModeProperty.set(Preferences.default_restore_mode);
+        }
+
         if(restoreModeProperty.get().equals(RestoreMode.CLIENT_RESTORE)){
             serverRestoreSettingsConsistent.setValue(true);
             return;
@@ -1659,8 +1662,7 @@ public class SnapshotController extends SaveAndRestoreBaseController
 
         JobManager.schedule("Check server restore authorization", monitor -> {
            Optional<Boolean> serverRestoreAuthorizedOptional = saveAndRestoreService.serverRestoreAuthorized();
-           serverRestoreSettingsConsistent.setValue(serverRestoreAuthorizedOptional.isPresent() &&
-                   serverRestoreAuthorizedOptional.get());
+           serverRestoreSettingsConsistent.setValue(serverRestoreAuthorizedOptional.orElse(false));
         });
     }
 
