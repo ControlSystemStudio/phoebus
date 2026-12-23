@@ -4,6 +4,8 @@
 
 package org.phoebus.applications.saveandrestore.ui;
 
+import org.phoebus.applications.saveandrestore.*;
+import org.phoebus.applications.saveandrestore.ui.contextmenu.*;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -29,10 +31,6 @@ import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.util.Callback;
 import javafx.util.StringConverter;
-import org.phoebus.applications.saveandrestore.DirectoryUtilities;
-import org.phoebus.applications.saveandrestore.Messages;
-import org.phoebus.applications.saveandrestore.RestoreUtil;
-import org.phoebus.applications.saveandrestore.SaveAndRestoreApplication;
 import org.phoebus.applications.saveandrestore.actions.OpenNodeAction;
 import org.phoebus.applications.saveandrestore.filehandler.csv.CSVExporter;
 import org.phoebus.applications.saveandrestore.filehandler.csv.CSVImporter;
@@ -47,20 +45,6 @@ import org.phoebus.applications.saveandrestore.model.search.SearchResult;
 import org.phoebus.applications.saveandrestore.model.websocket.SaveAndRestoreMessageType;
 import org.phoebus.applications.saveandrestore.model.websocket.SaveAndRestoreWebSocketMessageHandler;
 import org.phoebus.applications.saveandrestore.ui.configuration.ConfigurationTab;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.CopyUniqueIdToClipboardMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.CreateSnapshotMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.EditCompositeMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.ExportToCSVMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.FindReferencesMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.ImportFromCSVMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.LoginMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.NewCompositeSnapshotMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.NewConfigurationMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.NewFolderMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.RenameFolderMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.RestoreFromClientMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.RestoreFromServiceMenuItem;
-import org.phoebus.applications.saveandrestore.ui.contextmenu.TagGoldenMenuItem;
 import org.phoebus.applications.saveandrestore.ui.search.SearchAndFilterTab;
 import org.phoebus.applications.saveandrestore.ui.snapshot.CompositeSnapshotTab;
 import org.phoebus.applications.saveandrestore.ui.snapshot.SnapshotTab;
@@ -189,15 +173,10 @@ public class SaveAndRestoreController extends SaveAndRestoreBaseController
             new NewConfigurationMenuItem(this, selectedItemsProperty, this::createNewConfiguration),
             new CreateSnapshotMenuItem(this, selectedItemsProperty, this::openConfigurationForSnapshot),
             new NewCompositeSnapshotMenuItem(this, selectedItemsProperty, this::createNewCompositeSnapshot),
-            new RestoreFromClientMenuItem(this, selectedItemsProperty,
+            new RestoreMenuItem(this, selectedItemsProperty,
                     () -> {
                         disabledUi.set(true);
-                        RestoreUtil.restore(RestoreMode.CLIENT_RESTORE, saveAndRestoreService, selectedItemsProperty.getFirst(), () -> disabledUi.set(false));
-                    }),
-            new RestoreFromServiceMenuItem(this, selectedItemsProperty,
-                    () -> {
-                        disabledUi.set(true);
-                        RestoreUtil.restore(RestoreMode.SERVICE_RESTORE, saveAndRestoreService, selectedItemsProperty.getFirst(), () -> disabledUi.set(false));
+                        RestoreUtil.restore(saveAndRestoreService, selectedItemsProperty.getFirst(), () -> disabledUi.set(false));
                     }),
             new SeparatorMenuItem(),
             new EditCompositeMenuItem(this, selectedItemsProperty, this::editCompositeSnapshot),
@@ -352,7 +331,6 @@ public class SaveAndRestoreController extends SaveAndRestoreBaseController
         saveAndRestoreService.setConnectCallback(this::handleWebSocketConnected);
         saveAndRestoreService.setDisconnectCallback(this::handleWebSocketDisconnected);
         saveAndRestoreService.connectWebSocket();
-
     }
 
     /**

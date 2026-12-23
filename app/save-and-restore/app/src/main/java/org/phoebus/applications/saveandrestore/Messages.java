@@ -142,10 +142,12 @@ public class Messages {
     public static String noValueAvailable;
     public static String readbackPVName;
     public static String restore;
+    public static String restoreErrorContent;
     public static String restoreFailed;
     public static String restoreFailedPVs;
     public static String restoreFromClient;
     public static String restoreFromService;
+    public static String restoreModeInvalid;
     public static String SaveAndRestore;
     public static String saveFilter;
 

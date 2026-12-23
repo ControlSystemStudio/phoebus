@@ -9,12 +9,12 @@ import org.phoebus.applications.saveandrestore.Messages;
 public enum RestoreMode {
 
     /**
-     * Classic mode: read data from IOC
+     * Restore snapshot from client UI
      */
     CLIENT_RESTORE(Messages.restoreFromClient),
 
     /**
-     * Read PV data from archiver
+     * Restore snapshot on server
      */
     SERVICE_RESTORE(Messages.restoreFromService);
 

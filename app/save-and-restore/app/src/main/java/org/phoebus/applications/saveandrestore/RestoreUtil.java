@@ -29,22 +29,21 @@ public class RestoreUtil {
 
     /**
      *
-     * @param restoreMode Determines if restore is to be done on from client or from service.
      * @param saveAndRestoreService {@link SaveAndRestoreService} API
      * @param node A {@link Node} selected by user in the client UI.
      * @param completionHandler Callback once restore operation has completed. Allows client to perform clean-up.
      */
-    public static void restore(RestoreMode restoreMode, SaveAndRestoreService saveAndRestoreService, Node node, Runnable completionHandler) {
+    public static void restore(SaveAndRestoreService saveAndRestoreService, Node node, Runnable completionHandler) {
         JobManager.schedule("Restore Snapshot \"" + node.getName() + "\"", monitor -> {
             try {
                 switch (node.getNodeType()) {
                     case SNAPSHOT -> {
                         SnapshotData snapshotData = saveAndRestoreService.getSnapshot(node.getUniqueId());
-                        restoreSnapshotItems(restoreMode, node, snapshotData.getSnapshotItems(), completionHandler);
+                        restoreSnapshotItems(node, snapshotData.getSnapshotItems(), completionHandler);
                     }
                     case COMPOSITE_SNAPSHOT -> {
                         List<SnapshotItem> snapshotItems = saveAndRestoreService.getCompositeSnapshotItems(node.getUniqueId());
-                        restoreSnapshotItems(restoreMode, node, snapshotItems, completionHandler);
+                        restoreSnapshotItems(node, snapshotItems, completionHandler);
                     }
                     default ->
                             Logger.getLogger(RestoreUtil.class.getName()).log(Level.WARNING, "Restore from client invoked on non-snapshot node. Should not happen...");
@@ -57,10 +56,14 @@ public class RestoreUtil {
         });
     }
 
-    private static void restoreSnapshotItems(RestoreMode restoreMode,
-                                            Node node,
+    private static void restoreSnapshotItems(Node node,
                                             List<SnapshotItem> snapshotItems,
                                             Runnable completionHandler) {
+        RestoreMode restoreMode = Preferences.default_restore_mode;
+        if(restoreMode == null){
+            Logger.getLogger(RestoreUtil.class.getName()).log(Level.WARNING, "Restore mode not set or invalid, falling back to " + RestoreMode.CLIENT_RESTORE.name());
+            restoreMode = RestoreMode.CLIENT_RESTORE;
+        }
         List<RestoreResult> restoreResultList = Collections.emptyList();
         switch (restoreMode) {
             case CLIENT_RESTORE -> {
@@ -95,6 +98,12 @@ public class RestoreUtil {
             Logger.getLogger(RestoreUtil.class.getName()).log(Level.WARNING,
                     "Not all PVs could be restored for \"{0}\": . " + Messages.restoreFailedPVs + "\n{1}",
                     new Object[]{node.getName(), stringBuilder.toString()});
+            Platform.runLater(() -> {
+                Alert alert = new Alert(Alert.AlertType.ERROR);
+                alert.setTitle(Messages.errorActionFailed);
+                alert.setHeaderText(Messages.restoreErrorContent);
+                alert.show();
+            });
         }
     }
 }
