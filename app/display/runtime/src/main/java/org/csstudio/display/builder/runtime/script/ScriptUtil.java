@@ -125,6 +125,20 @@ public class ScriptUtil
     */
     public static void openDisplay(final Widget widget, final String file, final String target, final Map<String, String> macros, final String pane)
     {
+        openDisplay(widget, file, target, macros, pane, true);
+    }
+
+    /** Open a new display
+     *
+     *  @param widget Widget in 'current' display, used to resolve relative paths
+     *  @param file Path to the display
+     *  @param target Where to show the display: "REPLACE", "TAB", "WINDOW"
+     *  @param macros Macros, may be <code>null</code>
+     *  @param pane Named pane for a new "TAB"
+     *  @param inheritParentMacros Inherit parent macros
+     */
+    public static void openDisplay(final Widget widget, final String file, final String target, final Map<String, String> macros, final String pane, final Boolean inheritParentMacros)
+    {
         OpenDisplayAction.Target the_target;
         try
         {
@@ -144,7 +158,9 @@ public class ScriptUtil
                 new OpenDisplayAction("Open from script",
                         file,
                         the_macros,
-                        the_target);
+                        the_target,
+                        pane,
+                        inheritParentMacros);
         ActionUtil.handleAction(widget, openDisplayAction);
     }
 

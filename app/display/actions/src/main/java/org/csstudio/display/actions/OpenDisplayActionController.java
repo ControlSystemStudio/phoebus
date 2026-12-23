@@ -4,9 +4,12 @@
 
 package org.csstudio.display.actions;
 
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.fxml.FXML;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
@@ -46,12 +49,16 @@ public class OpenDisplayActionController extends ActionControllerBase {
     private TextField pane;
     @SuppressWarnings("unused")
     @FXML
+    private CheckBox inheritParentMacros;
+    @SuppressWarnings("unused")
+    @FXML
     private VBox macrosTablePlaceholder;
 
     private final MacrosTable macrosTable;
 
     private final StringProperty paneProperty = new SimpleStringProperty();
     private final StringProperty displayPathProperty = new SimpleStringProperty();
+    private final BooleanProperty useParentMacros = new SimpleBooleanProperty();
 
     private OpenDisplayAction.Target target;
     private final Widget widget;
@@ -69,6 +76,7 @@ public class OpenDisplayActionController extends ActionControllerBase {
         target = openDisplayAction.getTarget();
         paneProperty.set(openDisplayAction.getPane());
         displayPathProperty.setValue(openDisplayAction.getFile());
+        useParentMacros.setValue(openDisplayAction.getInheritParentMacros());
         macrosTable = new MacrosTable(openDisplayAction.getMacros());
     }
 
@@ -98,6 +106,8 @@ public class OpenDisplayActionController extends ActionControllerBase {
 
         displayPath.textProperty().bindBidirectional(displayPathProperty);
 
+        inheritParentMacros.selectedProperty().bindBidirectional(useParentMacros);
+
         macrosTablePlaceholder.getChildren().add(macrosTable.getNode());
         GridPane.setHgrow(macrosTable.getNode(), Priority.ALWAYS);
         VBox.setVgrow(macrosTable.getNode(), Priority.ALWAYS);
@@ -125,6 +135,7 @@ public class OpenDisplayActionController extends ActionControllerBase {
                 displayPathProperty.get(),
                 macrosTable.getMacros(),
                 target,
-                paneProperty.get());
+                paneProperty.get(),
+                useParentMacros.getValue());
     }
 }

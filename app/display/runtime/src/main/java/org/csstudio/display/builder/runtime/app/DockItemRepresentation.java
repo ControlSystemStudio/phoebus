@@ -59,9 +59,6 @@ public class DockItemRepresentation extends JFXRepresentation
         // Open new Stage
         final Stage new_stage = new Stage();
 
-        // Configure for docking, i.e. with DockPane
-        DockStage.configureStage(new_stage, new Geometry(null), model.isStandalone());
-
         // Use location and size from model for the window
         double x = model.propX().getValue();
         double y = model.propY().getValue();
@@ -78,8 +75,6 @@ public class DockItemRepresentation extends JFXRepresentation
                 y = window.getY();
             }
         }
-        new_stage.setX(x);
-        new_stage.setY(y);
 
         // Size needs to account for the border and toolbar.
         // Using fixed numbers, exact size of border and toolbar unknown
@@ -89,19 +84,22 @@ public class DockItemRepresentation extends JFXRepresentation
         // Don't need to include space for toolbar in standalone
         if (model.isStandalone())
         {
-            width_margin = 5;
-            height_margin = 40;
+            width_margin = 2;
+            height_margin = 4;
         }
-        new_stage.setWidth(model.propWidth().getValue() + width_margin);
-        new_stage.setHeight(model.propHeight().getValue() + height_margin);
 
+        // Configure for docking, i.e. with DockPane
+        String geometry_string = (model.propWidth().getValue() + width_margin)
+                + "x"+(model.propHeight().getValue() + height_margin)
+                + "+" +((int) x) + "+" +((int) y);
+        DockStage.configureStage(new_stage, new Geometry(geometry_string), model.isStandalone());
         new_stage.show();
 
         // New DockPane is now the 'active' one,
         // model will be opened in it.
         return representModelInNewDockItem(model);
     }
-    
+
     @Override
     public ToolkitRepresentation<Parent, Node> openStandaloneWindow(final DisplayModel model,
                                                                     final Consumer<DisplayModel> close_handler)
@@ -114,8 +112,13 @@ public class DockItemRepresentation extends JFXRepresentation
                                                          final String name,
                                                          final Consumer<DisplayModel> close_handler) throws Exception
     {
-        // By default, open in the pane used by this display
+        // By default, open in the pane used by this display.
+        // A standalone window shows no tabs, so a new tab would hide this display:
+        // open it in the main window, as for applications started from a standalone window.
         DockPane pane = app_instance.getDockItem().getDockPane();
+        final boolean from_standalone = isStandalone(pane);
+        if (from_standalone)
+            pane = DockPane.getMainDockPane();
         if (name.length() > 0)
         {
             // Should the new panel open in a specific, named pane?
@@ -129,9 +132,26 @@ public class DockItemRepresentation extends JFXRepresentation
                 logger.log(Level.WARNING, "Cannot locate pane to create new '" + name + "'");
         }
 
+        if (isStandalone(pane))
+            // No usable main window either, for example because its pane is locked.
+            // A new window keeps this display visible.
+            return openNewWindow(model, close_handler);
+
         // System.out.println("Open panel in " + app_instance.dock_item.getDockPane());
         DockPane.setActiveDockPane(pane);
-        return representModelInNewDockItem(model);
+        final ToolkitRepresentation<Parent, Node> representation = representModelInNewDockItem(model);
+        if (from_standalone  &&  representation instanceof DockItemRepresentation shown)
+            // The main window may be behind the standalone window
+            shown.app_instance.raise();
+        return representation;
+    }
+
+    /** @param pane {@link DockPane}, may be <code>null</code>
+     *  @return Is it the pane of a standalone window, which shows no tabs?
+     */
+    private static boolean isStandalone(final DockPane pane)
+    {
+        return pane != null  &&  pane.isStandaloneWindow();
     }
 
     private ToolkitRepresentation<Parent, Node> representModelInNewDockItem(final DisplayModel model)
