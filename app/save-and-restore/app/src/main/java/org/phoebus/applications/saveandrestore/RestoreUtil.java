@@ -98,6 +98,12 @@ public class RestoreUtil {
             Logger.getLogger(RestoreUtil.class.getName()).log(Level.WARNING,
                     "Not all PVs could be restored for \"{0}\": . " + Messages.restoreFailedPVs + "\n{1}",
                     new Object[]{node.getName(), stringBuilder.toString()});
+            Platform.runLater(() -> {
+                Alert alert = new Alert(Alert.AlertType.ERROR);
+                alert.setTitle(Messages.errorActionFailed);
+                alert.setHeaderText(Messages.restoreErrorContent);
+                alert.show();
+            });
         }
     }
 }
