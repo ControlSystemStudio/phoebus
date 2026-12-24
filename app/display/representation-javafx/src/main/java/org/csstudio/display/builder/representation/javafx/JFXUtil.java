@@ -26,6 +26,7 @@ import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontPosture;
 import javafx.scene.text.FontWeight;
+import javafx.scene.text.TextAlignment;
 
 /** JavaFX Helper
  *  @author Kay Kasemir
@@ -289,5 +290,14 @@ public class JFXUtil extends org.phoebus.ui.javafx.JFXUtil
         default:
             return new Double[] {/* Nothing for solid line */};
         }
+    }
+
+    /** Convert widget horizontal alignment into JFX TextAlignment
+     *  @param alignment {@link HorizontalAlignment}
+     *  @return {@link TextAlignment}
+     */
+    public static TextAlignment convert(final HorizontalAlignment alignment)
+    {
+        return TextAlignment.valueOf(alignment.toString().toUpperCase());
     }
 }
