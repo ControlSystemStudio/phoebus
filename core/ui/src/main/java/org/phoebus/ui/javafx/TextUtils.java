@@ -20,7 +20,7 @@ public class TextUtils
 {
     private final static Text helper = new Text();
 
-    private static final String ellipsis = "...";
+    private static final String ELLIPSIS = "...";
 
     /** Compute the preferred size for a text
      *
@@ -65,7 +65,7 @@ public class TextUtils
         if (fullStringWidth > max_width)
         {
             String truncatedString = "<?>";
-            Text textEllipsis = new Text(ellipsis);
+            Text textEllipsis = new Text(ELLIPSIS);
             textEllipsis.setFont(font);
             // Compute ellipsis width in pixels
             double ellipsisWidth = textEllipsis.getLayoutBounds().getWidth();
@@ -73,10 +73,10 @@ public class TextUtils
             int stringTruncIndex = (int) ((full_string.length() * (max_width - ellipsisWidth)) / fullStringWidth);
             // Append ellipsis if content is left-aligned
             if (alignment == TextAlignment.LEFT)
-                truncatedString = full_string.substring(0,stringTruncIndex) + ellipsis;
+                truncatedString = full_string.substring(0,stringTruncIndex) + ELLIPSIS;
             // Prepend ellipsis if content is right-aligned
             if (alignment == TextAlignment.RIGHT)
-                truncatedString = ellipsis + full_string.substring(full_string.length() - stringTruncIndex);
+                truncatedString = ELLIPSIS + full_string.substring(full_string.length() - stringTruncIndex);
             return truncatedString;
         }
         else
