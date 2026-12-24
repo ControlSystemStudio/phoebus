@@ -36,6 +36,7 @@ import org.phoebus.ui.color.WidgetColorService;
 import org.epics.vtype.Alarm;
 import org.epics.vtype.VType;
 import org.phoebus.ui.javafx.Styles;
+import org.phoebus.ui.javafx.TextUtils;
 import org.phoebus.ui.vtype.FormatOptionHandler;
 
 import javafx.scene.Cursor;
@@ -68,6 +69,7 @@ public class TextEntryRepresentation extends RegionBaseRepresentation<TextInputC
     private final UntypedWidgetPropertyListener contentListener = this::contentChanged;
     private final WidgetPropertyListener<String> pvNameListener = this::pvnameChanged;
     private volatile String value_text = "<?>";
+    private volatile String truncated_value_text = "<?>";
 
     private static WidgetColor active_color = WidgetColorService.getColor(NamedWidgetColors.ACTIVE_TEXT);
 
@@ -170,12 +172,19 @@ public class TextEntryRepresentation extends RegionBaseRepresentation<TextInputC
             });
             // While getting the focus does not activate the widget
             // (first need to type something or click),
-            // _loosing_ focus de-activates the widget.
+            // _getting_ focus replaces eventually truncated text by full text
+            // _loosing_ focus when active de-activates the widget.
+            // _loosing_ focus when inactive restores truncated text.
             // Otherwise widget where one moves the cursor, then clicks
             // someplace else would remain active and not show any updates
             text.focusedProperty().addListener((prop, old, focused) ->
             {
-                if (active  &&  !focused)
+                if (focused)
+                {
+                    if (jfx_node instanceof TextField)
+                        jfx_node.setText(value_text);
+                }
+                else if (active)
                 {
                     // For multi-line, submit on exit because users
                     // cannot remember Ctrl-Enter.
@@ -187,6 +196,8 @@ public class TextEntryRepresentation extends RegionBaseRepresentation<TextInputC
                         restore();
                     setActive(false);
                 }
+                else
+                    restore();
             });
         }
 
@@ -241,7 +252,7 @@ public class TextEntryRepresentation extends RegionBaseRepresentation<TextInputC
      */
     private void restore()
     {
-        jfx_node.setText(value_text);
+        jfx_node.setText(truncated_value_text);
     }
 
     /** Submit value entered by user */
@@ -380,6 +391,10 @@ public class TextEntryRepresentation extends RegionBaseRepresentation<TextInputC
     private void contentChanged(final WidgetProperty<?> property, final Object old_value, final Object new_value)
     {
         value_text = computeText(model_widget.runtimePropValue().getValue());
+        truncated_value_text = TextUtils.truncateText(value_text,                                                          // full string
+                                                      JFXUtil.convert(model_widget.propFont().getValue()),                 // font
+                                                      JFXUtil.convert(model_widget.propHorizontalAlignment().getValue()),  // alignment
+                                                      model_widget.propWidth().getValue());                                // field width
         dirty_content.mark();
         if (! active)
             toolkit.scheduleUpdate(this);
@@ -449,22 +464,28 @@ public class TextEntryRepresentation extends RegionBaseRepresentation<TextInputC
         {
             if (dirty_content.checkAndClear())
             {
-                // For middle-aligned multi-line text, keep the scroll position
-                final TextArea area = jfx_node instanceof TextArea ? (TextArea) jfx_node : null;
-                final VerticalAlignment align = model_widget.propVerticalAlignment().getValue();
-                double pos = 0;
-                if (area != null  &&  align == VerticalAlignment.MIDDLE)
-                    pos = area.getScrollTop();
-
-                jfx_node.setText(value_text);
-
-                if (area != null  &&  pos != 0)
-                    area.setScrollTop(pos);
-                // For bottom scroll detail, see comments in TextUpdateRepresentation
-                if (area != null && align == VerticalAlignment.BOTTOM)
+                if (jfx_node instanceof TextField) {
+                    jfx_node.setText(truncated_value_text);
+                }
+                else
                 {
-                    area.selectRange(0, 1);
-                    toolkit.schedule(() -> area.selectRange(value_text.length(), value_text.length()), 500, TimeUnit.MILLISECONDS);
+                    // For middle-aligned multi-line text, keep the scroll position
+                    final TextArea area = jfx_node instanceof TextArea ? (TextArea) jfx_node : null;
+                    final VerticalAlignment align = model_widget.propVerticalAlignment().getValue();
+                    double pos = 0;
+                    if (area != null  &&  align == VerticalAlignment.MIDDLE)
+                        pos = area.getScrollTop();
+
+                    jfx_node.setText(value_text);
+
+                    if (area != null  &&  pos != 0)
+                        area.setScrollTop(pos);
+                    // For bottom scroll detail, see comments in TextUpdateRepresentation
+                    if (area != null && align == VerticalAlignment.BOTTOM)
+                    {
+                        area.selectRange(0, 1);
+                        toolkit.schedule(() -> area.selectRange(value_text.length(), value_text.length()), 500, TimeUnit.MILLISECONDS);
+                    }
                 }
             }
         }
