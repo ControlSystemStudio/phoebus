@@ -16,7 +16,6 @@ import org.csstudio.display.builder.model.WidgetProperty;
 import org.csstudio.display.builder.model.WidgetPropertyListener;
 import org.csstudio.display.builder.model.properties.RotationStep;
 import org.csstudio.display.builder.model.properties.VerticalAlignment;
-import org.csstudio.display.builder.model.properties.HorizontalAlignment;
 import org.csstudio.display.builder.model.properties.WidgetFont;
 import org.csstudio.display.builder.model.properties.WidgetFontStyle;
 import org.csstudio.display.builder.model.widgets.PVWidget;
@@ -25,6 +24,7 @@ import org.csstudio.display.builder.representation.javafx.JFXUtil;
 import org.phoebus.ui.color.WidgetColor;
 import org.epics.vtype.Alarm;
 import org.epics.vtype.VType;
+import org.phoebus.ui.javafx.TextUtils;
 import org.phoebus.ui.vtype.FormatOptionHandler;
 
 import javafx.geometry.Insets;
@@ -37,7 +37,6 @@ import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
-import javafx.scene.text.Text;
 import javafx.scene.transform.Rotate;
 import javafx.scene.transform.Translate;
 
@@ -184,35 +183,6 @@ public class TextUpdateRepresentation extends RegionBaseRepresentation<Control, 
                 model_widget.propShowUnits().getValue());
     }
 
-    /** @param Text to truncate
-     *  @return Truncated text to display depending on widget width
-     */
-    private String truncateText(final String full_string)
-    {
-        Text textValue = new Text(full_string);
-        textValue.setFont(JFXUtil.convert(model_widget.propFont().getValue()));
-        // Compute string width in pixels
-        double fullStringWidth = textValue.getLayoutBounds().getWidth();
-        // Check if string is wider than field
-        double widthRatio = fullStringWidth/model_widget.propWidth().getValue();
-        // Displaying ellipsis if the string overflows the field
-        if (widthRatio > 1)
-        {
-            String truncatedString = "<?>";
-            // Computing the number of characters to keep from full string before adding ellipisis
-            int stringTruncIndex = (int) (full_string.length()/widthRatio);
-            // Append ellipsis if content is left-aligned
-            if (model_widget.propHorizontalAlignment().getValue() == HorizontalAlignment.LEFT)
-                truncatedString = full_string.substring(0,stringTruncIndex - 1) + "...";
-            // Prepend ellipsis if content is right-aligned
-            if (model_widget.propHorizontalAlignment().getValue() == HorizontalAlignment.RIGHT)
-                truncatedString = "..." + full_string.substring(full_string.length() - stringTruncIndex + 2);
-            return truncatedString;
-        }
-        else
-            return full_string;
-    }
-
     private void pvnameChanged(final WidgetProperty<String> property, final String old_value, final String new_value)
     {   // PV name typically changes in edit mode.
         // -> Show new PV name.
@@ -231,7 +201,10 @@ public class TextUpdateRepresentation extends RegionBaseRepresentation<Control, 
         if (value_text.equals(new_text))
             return;
         value_text = new_text;
-        truncated_value_text = truncateText(value_text);
+        truncated_value_text = TextUtils.truncateText(value_text,                                                          // full string
+                                                      JFXUtil.convert(model_widget.propFont().getValue()),                 // font
+                                                      JFXUtil.convert(model_widget.propHorizontalAlignment().getValue()),  // alignment
+                                                      model_widget.propWidth().getValue());                                // field width
         dirty_content.mark();
         toolkit.scheduleUpdate(this);
     }
