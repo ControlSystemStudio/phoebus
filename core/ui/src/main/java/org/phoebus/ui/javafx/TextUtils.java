@@ -62,7 +62,7 @@ public class TextUtils
         // Compute string width in pixels
         double fullStringWidth = textValue.getLayoutBounds().getWidth();
         // Display ellipsis if the string is wider than maximal width
-        if (fullStringWidth > max_width)
+        if (fullStringWidth > max_width && max_width > 0)
         {
             String truncatedString = "<?>";
             Text textEllipsis = new Text(ELLIPSIS);
