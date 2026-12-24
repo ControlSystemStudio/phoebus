@@ -20,6 +20,8 @@ public class TextUtils
 {
     private final static Text helper = new Text();
 
+    private static final String ellipsis = "...";
+
     /** Compute the preferred size for a text
      *
      *  <p>Must be called on the UI thread,
@@ -59,20 +61,22 @@ public class TextUtils
         textValue.setFont(font);
         // Compute string width in pixels
         double fullStringWidth = textValue.getLayoutBounds().getWidth();
-        // Check if string is wider than the maximal width
-        double widthRatio = fullStringWidth/max_width;
-        // Display ellipsis if the string is actually wider
-        if (widthRatio > 1)
+        // Display ellipsis if the string is wider than maximal width
+        if (fullStringWidth > max_width)
         {
             String truncatedString = "<?>";
-            // Compute the number of characters to keep from full string before adding ellipisis
-            int stringTruncIndex = (int) (full_string.length()/widthRatio);
+            Text textEllipsis = new Text(ellipsis);
+            textEllipsis.setFont(font);
+            // Compute ellipsis width in pixels
+            double ellipsisWidth = textEllipsis.getLayoutBounds().getWidth();
+            // Compute the number of characters to keep from full string before adding ellipsis
+            int stringTruncIndex = (int) ((full_string.length() * (max_width - ellipsisWidth)) / fullStringWidth);
             // Append ellipsis if content is left-aligned
             if (alignment == TextAlignment.LEFT)
-                truncatedString = full_string.substring(0,stringTruncIndex - 1) + "...";
+                truncatedString = full_string.substring(0,stringTruncIndex) + ellipsis;
             // Prepend ellipsis if content is right-aligned
             if (alignment == TextAlignment.RIGHT)
-                truncatedString = "..." + full_string.substring(full_string.length() - stringTruncIndex + 2);
+                truncatedString = ellipsis + full_string.substring(full_string.length() - stringTruncIndex);
             return truncatedString;
         }
         else

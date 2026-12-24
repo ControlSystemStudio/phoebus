@@ -372,9 +372,9 @@ public class TextEntryRepresentation extends RegionBaseRepresentation<TextInputC
         if (value == PVWidget.RUNTIME_VALUE_NO_PV)
             return "";
         return FormatOptionHandler.format(value,
-                model_widget.propFormat().getValue(),
-                model_widget.propPrecision().getValue(),
-                model_widget.propShowUnits().getValue());
+                                          model_widget.propFormat().getValue(),
+                                          model_widget.propPrecision().getValue(),
+                                          model_widget.propShowUnits().getValue());
     }
 
     private void pvnameChanged(final WidgetProperty<String> property, final String old_value, final String new_value)
