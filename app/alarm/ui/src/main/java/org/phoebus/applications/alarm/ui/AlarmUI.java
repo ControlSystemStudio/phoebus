@@ -8,8 +8,10 @@
 package org.phoebus.applications.alarm.ui;
 
 import java.util.Arrays;
+import java.util.logging.Logger;
 
 import org.phoebus.applications.alarm.client.AlarmClient;
+import org.phoebus.applications.alarm.client.AlarmClientState;
 import org.phoebus.applications.alarm.model.SeverityLevel;
 import org.phoebus.security.authorization.AuthorizationService;
 import org.phoebus.ui.Preferences;
@@ -33,6 +35,8 @@ import javafx.scene.paint.Color;
 @SuppressWarnings("nls")
 public class AlarmUI
 {
+    private static final Logger LOGGER = Logger.getLogger(AlarmUI.class.getName());
+
     /** Factor used to adjust color brightness or saturation */
     private static final double ADJUST = 0.5;
 
@@ -69,7 +73,8 @@ public class AlarmUI
             return Color.rgb(rgb[0], rgb[1], rgb[2]);
         else if (rgb.length == 4)
             return Color.rgb(rgb[0], rgb[1], rgb[2], rgb[3]/255.0);
-        throw new IllegalStateException("Expecting R,G,B or R,G,B,A, got " + Arrays.toString(rgb));
+        LOGGER.severe("Expecting R,G,B or R,G,B,A, got " + Arrays.toString(rgb));
+        return Color.RED;
     }
 
     private static final Image[] severity_icons = new Image[]
@@ -137,6 +142,8 @@ public class AlarmUI
         createColor(Preferences.undefined_severity_text_color),                                                                  // UNDEFINED
     };
 
+    private static final Color disabled_color = createColor(Preferences.disabled_alarms_text_color);
+    private static final Background disabled_background = new Background(new BackgroundFill(createColor(Preferences.disabled_alarms_background_color), CornerRadii.EMPTY, Insets.EMPTY));
 
     /** Icon for disabled alarms */
     public static final Image disabled_icon = ImageCache.getImage(AlarmUI.class, "/icons/disabled.png");
@@ -181,6 +188,15 @@ public class AlarmUI
         return severity_backgrounds[severity.ordinal()];
     }
 
+    public static Color getDisabledColor()
+    {
+        return disabled_color;
+    }
+
+    public static Background getDisabledBackground()
+    {
+        return disabled_background;
+    }
 
     /** @param severity {@link SeverityLevel}
      *  @return Background, may be <code>null</code>
@@ -250,12 +266,32 @@ public class AlarmUI
         return haveQualifiedAuthorization(model, "alarm_notify");
     }
 
-    /** @return Label that indicates missing server connection */
-    public static Label createNoServerLabel()
+    public static Background getAlarmClientStateBackground(final AlarmClientState state) {
+        final Color color = switch (state) {
+            case CONNECTING -> Color.DARKCYAN;
+            case LOADING -> Color.DARKBLUE;
+            case NO_INITIAL_KAFKA_CONNECTION ->  Color.DARKRED;
+            case NO_KAFKA_CONNECTION -> Color.DARKRED;
+            case CONNECTED -> Color.GREEN;
+            case NO_ALARMSERVER_CONNECTION -> Color.DARKRED;
+            case CLIENT_ERROR -> Color.DARKGOLDENROD;
+            case CLIENT_SHUT_DOWN -> Color.DARKVIOLET;
+        };
+        return new Background(new BackgroundFill(color, CornerRadii.EMPTY, Insets.EMPTY));
+    }
+
+    /** @return Label that that indicates the server status, initially showing {@link AlarmClientState.CONNECTING} */
+    public static Label createAlarmClientStateLabel()
     {
-        final Label no_server = new Label("No Alarm Server Connection");
-        no_server.setTextFill(Color.WHITE);
-        no_server.setBackground(new Background(new BackgroundFill(Color.RED, CornerRadii.EMPTY, Insets.EMPTY)));
-        return no_server;
+        return createAlarmClientStateLabel(AlarmClientState.CONNECTING);
+    }
+
+    /** @return Label that indicates the given server state */
+    public static Label createAlarmClientStateLabel(final AlarmClientState state)
+    {
+        final Label noServer = new Label(state.getDisplayName());
+        noServer.setTextFill(Color.WHITE);
+        noServer.setBackground(getAlarmClientStateBackground(state));
+        return noServer;
     }
 }
