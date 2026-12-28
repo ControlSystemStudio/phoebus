@@ -1,7 +1,9 @@
 package org.phoebus.applications.alarm.ui.tree;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -9,6 +11,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -21,13 +24,15 @@ import org.phoebus.applications.alarm.AlarmSystem;
 import org.phoebus.applications.alarm.client.AlarmClient;
 import org.phoebus.applications.alarm.client.AlarmClientLeaf;
 import org.phoebus.applications.alarm.client.AlarmClientListener;
+import org.phoebus.applications.alarm.client.AlarmClientNode;
 import org.phoebus.applications.alarm.model.AlarmTreeItem;
 
 import javafx.application.Platform;
+import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.layout.BorderPane;
 
-/** Alarm tree views must handle items that are added to the model while the view starts up */
+/** Alarm tree views must handle changes of the model while the view starts up and later on */
 @SuppressWarnings("nls")
 class AlarmTreeStartupFXTest
 {
@@ -104,6 +109,88 @@ class AlarmTreeStartupFXTest
         assertEquals(List.of("late"), getDisplayedItems(view));
     }
 
+    @Test
+    void alarmTreeViewUpdatesOnUIThread() throws Exception
+    {
+        checkUpdatesOnUIThread(AlarmTreeView::new);
+    }
+
+    @Test
+    void alarmTreeConfigViewUpdatesOnUIThread() throws Exception
+    {
+        checkUpdatesOnUIThread(AlarmTreeConfigView::new);
+    }
+
+    private <T extends BorderPane & AlarmClientListener> void checkUpdatesOnUIThread(final Function<AlarmClient, T> create) throws Exception
+    {
+        final AlarmClientLeaf pv = addToModel("pv");
+        final T view = onUIThread(() -> create.apply(client));
+        client.start();
+        // Wait for view to start up
+        assertTimeoutPreemptively(TIMEOUT, () -> view.itemAdded(pv));
+
+        final CompletableFuture<Boolean> changed_on_ui_thread = new CompletableFuture<>();
+        onUIThread(() ->
+        {
+            getTree(view).getRoot().addEventHandler(TreeItem.childrenModificationEvent(),
+                                                    event -> changed_on_ui_thread.complete(Platform.isFxApplicationThread()));
+            return null;
+        });
+        view.itemUpdated(pv);
+        assertTrue(changed_on_ui_thread.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS));
+    }
+
+    @Test
+    void alarmTreeViewAddsItemWhileParentIsUpdated() throws Exception
+    {
+        checkItemAddedWhileParentIsUpdated(AlarmTreeView::new);
+    }
+
+    @Test
+    void alarmTreeConfigViewAddsItemWhileParentIsUpdated() throws Exception
+    {
+        checkItemAddedWhileParentIsUpdated(AlarmTreeConfigView::new);
+    }
+
+    /** An update replaces the view item of the parent, new items must not be added to the old one */
+    private <T extends BorderPane & AlarmClientListener> void checkItemAddedWhileParentIsUpdated(final Function<AlarmClient, T> create) throws Exception
+    {
+        final AlarmClientNode group = new AlarmClientNode(client.getRoot().getPathName(), "group");
+        group.addToParent(client.getRoot());
+        final T view = onUIThread(() -> create.apply(client));
+        client.start();
+        // Wait for view to start up
+        assertTimeoutPreemptively(TIMEOUT, () -> view.itemAdded(group));
+
+        // While the UI thread is busy, first update the group and then add a PV to it
+        final CountDownLatch busy = new CountDownLatch(1);
+        Platform.runLater(() ->
+        {
+            try
+            {
+                busy.await();
+            }
+            catch (InterruptedException ex)
+            {
+                Thread.currentThread().interrupt();
+            }
+        });
+        view.itemUpdated(group);
+        // Allow for the throttle to pass the update on to the UI thread
+        Thread.sleep(1000);
+        final AlarmClientLeaf pv = new AlarmClientLeaf(group.getPathName(), "pv");
+        pv.addToParent(group);
+        final Thread add = new Thread(() -> view.itemAdded(pv));
+        add.setDaemon(true);
+        add.start();
+        Thread.sleep(500);
+        busy.countDown();
+        add.join(TIMEOUT.toMillis());
+        assertFalse(add.isAlive());
+
+        assertEquals(List.of("pv"), onUIThread(() -> getNames(getTree(view).getRoot().getChildren().get(0))));
+    }
+
     private AlarmClientLeaf addToModel(final String name)
     {
         final AlarmClientLeaf pv = new AlarmClientLeaf(client.getRoot().getPathName(), name);
@@ -112,14 +199,22 @@ class AlarmTreeStartupFXTest
     }
 
     @SuppressWarnings("unchecked")
+    private static TreeView<AlarmTreeItem<?>> getTree(final BorderPane view)
+    {
+        return (TreeView<AlarmTreeItem<?>>) view.getCenter();
+    }
+
+    private static List<String> getNames(final TreeItem<AlarmTreeItem<?>> parent)
+    {
+        return parent.getChildren()
+                     .stream()
+                     .map(item -> item.getValue().getName())
+                     .collect(Collectors.toList());
+    }
+
     private static List<String> getDisplayedItems(final BorderPane view) throws Exception
     {
-        final TreeView<AlarmTreeItem<?>> tree = (TreeView<AlarmTreeItem<?>>) view.getCenter();
-        return onUIThread(() -> tree.getRoot()
-                                    .getChildren()
-                                    .stream()
-                                    .map(item -> item.getValue().getName())
-                                    .collect(Collectors.toList()));
+        return onUIThread(() -> getNames(getTree(view).getRoot()));
     }
 
     private static <T> T onUIThread(final Callable<T> code) throws Exception

@@ -92,14 +92,14 @@ public class AlarmTreeConfigView extends BorderPane implements AlarmClientListen
     /** Map from alarm tree path to view's TreeItem */
     private final ConcurrentHashMap<String, TreeItem<AlarmTreeItem<?>>> path2view = new ConcurrentHashMap<>();
 
-    /** Items to update, ordered by time of original update request
+    /** Paths of items to update, ordered by time of original update request
      *
      *  SYNC on access
      */
-    private final Set<TreeItem<AlarmTreeItem<?>>> items_to_update = new LinkedHashSet<>();
+    private final Set<String> item_paths_to_update = new LinkedHashSet<>();
 
     /** Throttle [5Hz] used for updates of existing items */
-    private final UpdateThrottle throttle = new UpdateThrottle(200, TimeUnit.MILLISECONDS, this::performUpdates);
+    private final UpdateThrottle throttle = new UpdateThrottle(200, TimeUnit.MILLISECONDS, () -> Platform.runLater(this::performUpdates));
 
     /** Cursor change doesn't work on Mac, so add indicator to toolbar */
     private final Label changing = new Label("Loading...");
@@ -373,28 +373,23 @@ public class AlarmTreeConfigView extends BorderPane implements AlarmClientListen
     public void itemAdded(final AlarmTreeItem<?> item)
     {
         blockItemChanges();
-        if (isRepresented(item))
-            return;
-
-        // System.out.println(Thread.currentThread() + " Add " + item.getPathName());
-
-        // Parent must already exist
-        final AlarmTreeItem<BasicState> model_parent = item.getParent();
-        final TreeItem<AlarmTreeItem<?>> view_parent = path2view.get(model_parent.getPathName());
-
-        if (view_parent == null)
+        updateOnUIThread(item, () ->
         {
-        	dumpTree(tree_config_view.getRoot());
-            throw new IllegalStateException("Missing parent view item for " + item.getPathName());
-        }
-        // Create view item ASAP so that following updates will find it..
-        final TreeItem<AlarmTreeItem<?>> view_item = createViewItem(item);
+            if (isRepresented(item))
+                return;
 
-        // .. but defer showing it on screen to UI thread
-        final CountDownLatch done = new CountDownLatch(1);
-        Platform.runLater(() ->
-        {
             indicateChange();
+
+            // Parent must already exist
+            final AlarmTreeItem<BasicState> model_parent = item.getParent();
+            final TreeItem<AlarmTreeItem<?>> view_parent = path2view.get(model_parent.getPathName());
+            if (view_parent == null)
+            {
+                dumpTree(tree_config_view.getRoot());
+                throw new IllegalStateException("Missing parent view item for " + item.getPathName());
+            }
+
+            final TreeItem<AlarmTreeItem<?>> view_item = createViewItem(item);
             // Keep sorted by inserting at appropriate index
             final List<TreeItem<AlarmTreeItem<?>>> items = view_parent.getChildren();
             final int index = Collections.binarySearch(items, view_item,
@@ -404,21 +399,7 @@ public class AlarmTreeConfigView extends BorderPane implements AlarmClientListen
                 items.add(-index-1, view_item);
             else
                 items.add(index, view_item);
-            done.countDown();
         });
-
-        // Waiting on the UI thread throttles the model's updates
-        // to a rate that the UI can handle.
-        // The result is a slower startup when loading the model,
-        // but keeping the UI responsive
-        try
-        {
-            done.await();
-        }
-        catch (final InterruptedException ex)
-        {
-            logger.log(Level.WARNING, "Alarm tree update error for added item " + item.getPathName(), ex);
-        }
     }
 
     // AlarmClientModelListener
@@ -426,26 +407,48 @@ public class AlarmTreeConfigView extends BorderPane implements AlarmClientListen
     public void itemRemoved(final AlarmTreeItem<?> item)
     {
         blockItemChanges();
-        // System.out.println(Thread.currentThread() + " Removed " + item.getPathName());
-
-        // Remove item and all sub-items from model2ui
-        final TreeItem<AlarmTreeItem<?>> view_item = removeViewItems(item);
-        if (view_item == null)
-            throw new IllegalStateException("No view item for " + item.getPathName());
-
-        // Remove the corresponding view
-        final CountDownLatch done = new CountDownLatch(1);
-        Platform.runLater(() ->
+        updateOnUIThread(item, () ->
         {
             indicateChange();
-            // Can only locate the parent view item on UI thread,
-            // because item might just have been created by itemAdded() event
-            // and won't be on the screen until UI thread runs.
+
+            // Remove item and all sub-items from model2ui
+            final TreeItem<AlarmTreeItem<?>> view_item = removeViewItems(item);
+            if (view_item == null)
+                throw new IllegalStateException("No view item for " + item.getPathName());
+
+            // Remove the corresponding view
             final TreeItem<AlarmTreeItem<?>> view_parent = view_item.getParent();
             if (view_parent == null)
                 throw new IllegalStateException("No parent in view for " + item.getPathName());
             view_parent.getChildren().remove(view_item);
-            done.countDown();
+        });
+    }
+
+    /** Change the tree on the UI thread, and wait until that is done
+     *
+     *  <p>View items must also be looked up on the UI thread,
+     *  because {@link #performUpdates()} replaces them.
+     *
+     *  @param item Item that is added or removed
+     *  @param change Code that changes the tree
+     */
+    private void updateOnUIThread(final AlarmTreeItem<?> item, final Runnable change)
+    {
+        final CountDownLatch done = new CountDownLatch(1);
+        Platform.runLater(() ->
+        {
+            try
+            {
+                change.run();
+            }
+            catch (Throwable ex)
+            {
+                logger.log(Level.WARNING, "Alarm tree update error for " + item.getPathName(), ex);
+            }
+            finally
+            {
+                done.countDown();
+            }
         });
 
         // Waiting on the UI thread throttles the model's updates
@@ -458,7 +461,7 @@ public class AlarmTreeConfigView extends BorderPane implements AlarmClientListen
         }
         catch (final InterruptedException ex)
         {
-            logger.log(Level.WARNING, "Alarm tree update error for removed item " + item.getPathName(), ex);
+            logger.log(Level.WARNING, "Alarm tree update error for " + item.getPathName(), ex);
         }
     }
 
@@ -480,41 +483,29 @@ public class AlarmTreeConfigView extends BorderPane implements AlarmClientListen
     public void itemUpdated(final AlarmTreeItem<?> item)
     {
         blockItemChanges();
-        // System.out.println(Thread.currentThread() + " Updated " + item.getPathName());
-        final TreeItem<AlarmTreeItem<?>> view_item = path2view.get(item.getPathName());
-        if (view_item == null)
-        {
-            System.out.println("Unknown view for " + item.getPathName());
-            path2view.keySet().stream().forEach(System.out::println);
-            throw new IllegalStateException("No view item for " + item.getPathName());
-        }
 
         // UI update of existing item, i.e.
         //  Platform.runLater(() -> TreeHelper.triggerTreeItemRefresh(view_item));
         // is throttled.
         // If several items update, they're all redrawn in one Platform call,
         // and rapid updates of the same item are merged into just one final update
-        synchronized (items_to_update)
+        // Use the path instead of the view item in case the view item is replaced
+        // or removed between now and the update being handled.
+        synchronized (item_paths_to_update)
         {
-            items_to_update.add(view_item);
+            item_paths_to_update.add(item.getPathName());
         }
         throttle.trigger();
     }
 
-    /** Called by throttle to perform accumulated updates */
-    @SuppressWarnings("unchecked")
+    /** Called by throttle on UI thread to perform accumulated updates */
     private void performUpdates()
     {
-        final TreeItem<AlarmTreeItem<?>>[] view_items;
-        synchronized (items_to_update)
+        final List<String> view_item_paths;
+        synchronized (item_paths_to_update)
         {
-            // Creating a direct copy, i.e. another new LinkedHashSet<>(items_to_update),
-            // would be expensive, since we only need a _list_ of what's to update.
-            // Could use type-safe
-            //    new ArrayList<TreeItem<AlarmTreeItem<?>>>(items_to_update)
-            // but that calls toArray() internally, so doing that directly
-            view_items = items_to_update.toArray(new TreeItem[items_to_update.size()]);
-            items_to_update.clear();
+            view_item_paths = new ArrayList<>(item_paths_to_update);
+            item_paths_to_update.clear();
         }
 
         // Remember selection
@@ -533,9 +524,12 @@ public class AlarmTreeConfigView extends BorderPane implements AlarmClientListen
         // replacing a tree cell value fails to trigger refreshes
         // for certain hidden items.
         // Only replacing the TreeItem gives reliable refreshes.
-        for (final TreeItem<AlarmTreeItem<?>> view_item : view_items)
+        for (final String view_item_path : view_item_paths)
+        {
+            final TreeItem<AlarmTreeItem<?>> view_item = path2view.get(view_item_path);
+            // Item may have been removed since the update was requested.
             // Top-level item has no parent, and is not visible, so we keep it
-            if (view_item.getParent() != null)
+            if (view_item != null  &&  view_item.getParent() != null)
             {
                 // Locate item in tree parent
                 final TreeItem<AlarmTreeItem<?>> parent = view_item.getParent();
@@ -557,6 +551,7 @@ public class AlarmTreeConfigView extends BorderPane implements AlarmClientListen
                 path2view.put(value.getPathName(), update);
                 parent.getChildren().set(index, update);
             }
+        }
 
         tree_config_view.getSelectionModel().clearSelection();
         updatedSelectedItems.forEach(item -> tree_config_view.getSelectionModel().select(item));
