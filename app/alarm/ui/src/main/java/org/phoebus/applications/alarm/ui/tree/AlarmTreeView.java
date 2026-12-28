@@ -503,6 +503,21 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
         }
     }
 
+    /** Check if item is already in the view
+     *
+     *  <p>While <code>startup()</code> represents the initial model,
+     *  the model may already contain an item for which
+     *  <code>itemAdded()</code> is still waiting to be handled.
+     *
+     *  @param item Item in model
+     *  @return <code>true</code> if view already contains that item
+     */
+    private boolean isRepresented(final AlarmTreeItem<?> item)
+    {
+        final TreeItem<AlarmTreeItem<?>> view_item = path2view.get(item.getPathName());
+        return view_item != null  &&  view_item.getValue() == item;
+    }
+
     // AlarmClientModelListener
     @Override
     public void itemAdded(final AlarmTreeItem<?> item)
@@ -513,6 +528,12 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
         Platform.runLater(() ->
         {
+            if (isRepresented(item))
+            {
+                done.countDown();
+                return;
+            }
+
             indicateChange();
 
             // Parent must already exist
