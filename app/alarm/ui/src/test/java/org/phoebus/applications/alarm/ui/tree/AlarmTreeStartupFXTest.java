@@ -110,6 +110,33 @@ class AlarmTreeStartupFXTest
     }
 
     @Test
+    void alarmTreeViewItemRemovedDuringStartup() throws Exception
+    {
+        checkItemRemovedDuringStartup(AlarmTreeView::new);
+    }
+
+    @Test
+    void alarmTreeConfigViewItemRemovedDuringStartup() throws Exception
+    {
+        checkItemRemovedDuringStartup(AlarmTreeConfigView::new);
+    }
+
+    /** Item is removed from the model before the view represents it, but the view is notified afterwards */
+    private <T extends BorderPane & AlarmClientListener> void checkItemRemovedDuringStartup(final Function<AlarmClient, T> create) throws Exception
+    {
+        final AlarmClientLeaf removed = addToModel("removed");
+        removed.detachFromParent();
+        final T view = onUIThread(() -> create.apply(client));
+        client.start();
+        assertTimeoutPreemptively(TIMEOUT, () -> view.itemRemoved(removed));
+
+        // View must still handle further changes
+        final AlarmClientLeaf late = addToModel("late");
+        assertTimeoutPreemptively(TIMEOUT, () -> view.itemAdded(late));
+        assertEquals(List.of("late"), getDisplayedItems(view));
+    }
+
+    @Test
     void alarmTreeViewUpdatesOnUIThread() throws Exception
     {
         checkUpdatesOnUIThread(AlarmTreeView::new);

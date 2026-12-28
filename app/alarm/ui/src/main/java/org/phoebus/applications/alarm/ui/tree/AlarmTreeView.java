@@ -578,7 +578,14 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             // Remove item and all sub-items from model2ui
             final TreeItem<AlarmTreeItem<?>> view_item = removeViewItems(item);
             if (view_item == null)
-                throw new IllegalStateException("No view item for " + item.getPathName());
+            {
+                // Item may have been removed from the model just before startup()
+                // represented it, so there is nothing to remove from the view.
+                // Must not block the model's thread in that case.
+                logger.log(Level.WARNING, "No view item for removed item " + item.getPathName());
+                done.countDown();
+                return;
+            }
 
             // Remove the corresponding view
             //
