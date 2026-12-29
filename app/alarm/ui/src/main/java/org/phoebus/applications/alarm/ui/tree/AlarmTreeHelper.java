@@ -8,7 +8,10 @@
 package org.phoebus.applications.alarm.ui.tree;
 
 import java.text.MessageFormat;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -17,11 +20,9 @@ import org.phoebus.applications.alarm.client.AlarmClient;
 import org.phoebus.applications.alarm.client.AlarmClientLeaf;
 import org.phoebus.applications.alarm.model.AlarmTreeItem;
 import org.phoebus.applications.alarm.model.AlarmTreePath;
+import org.phoebus.applications.alarm.model.EnabledState;
 import org.phoebus.applications.alarm.ui.Messages;
-import org.phoebus.ui.dialog.DialogHelper;
 
-import javafx.scene.control.TextInputDialog;
-import javafx.scene.control.TreeView;
 import org.phoebus.util.time.TimestampFormats;
 
 /** @author Evan Smith
@@ -55,28 +56,6 @@ public class AlarmTreeHelper
 			rebuildTree(model, child, new_path);
 		}
 	}
-
-	/** Prompt the screen with a dialog box.
-	 *  @param title Title string of the dialog box.
-	 *  @param header Header string of the dialog box.
-	 *  @param default_text Default text contents of dialog box.
-	 *  @param node Node where the dialog box will be located.
-	 *  @return String The entered string or null if the entry was empty.
-	 */
-    public static String prompt(String title, String header,  final String default_text, final TreeView<AlarmTreeItem<?>> node)
-    {
-    	// Prompt for new name
-        final TextInputDialog prompt = new TextInputDialog(default_text);
-        DialogHelper.positionDialog(prompt, node, -200, -100);
-        prompt.setTitle(title);
-        prompt.setHeaderText(header);
-        prompt.getDialogPane().setPrefWidth(500);
-        prompt.setResizable(true);
-        final String input = prompt.showAndWait().orElse("");
-        if (input.isEmpty())
-            return null;
-        return input;
-    }
 
 	/** Validate the passed path string by checking if the path name is valid.
 	 *
@@ -154,35 +133,54 @@ public class AlarmTreeHelper
 	}
 
 	/**
+	 * Collects the names of {@link AlarmClientLeaf}s items.
+	 * @param root The start node from where to get {@link AlarmClientLeaf}s. If this is an {@link AlarmClientLeaf}, it
+	 *             will be returned as the sole item in the {@link Set}
+	 * @return A {@link Set} of the names of all {@link AlarmClientLeaf}s.
+	 */
+	public static Set<String> getLeafNames(final AlarmTreeItem<?> root) {
+		return streamLeafItems(root)
+				.map(AlarmTreeItem::getName)
+				.collect(Collectors.toSet());
+	}
+
+	/**
 	 *
 	 * @param items {@link List} of {@link AlarmTreeItem}s that may be a mix of leaves and non-leaves, e.g. a user
 	 *                          selection in the alarm tree view.
 	 * @return A {@link TreeNodeInfo} object.
 	 */
-	public static TreeNodeInfo getTreeNodeInfo(List<AlarmTreeItem<?>> items){
+	public static TreeNodeInfo getTreeNodeInfo(List<AlarmTreeItem<?>> items) {
 		Set<AlarmClientLeaf> leaves = getLeafItems(items);
+
 		int disabledIndefinitely = 0;
 		int disabledWithEnableDate = 0;
-		Optional<LocalDateTime> localDateTime = Optional.empty();
-
-		for(AlarmClientLeaf leaf : leaves){
-			if(!leaf.isEnabled()){
-				LocalDateTime enableDate = leaf.getEnabledDate();
-				if(enableDate != null){
-					if(localDateTime.isPresent() && !localDateTime.get().equals(enableDate)){
-						localDateTime = Optional.empty();
-					}
-					else{
-						localDateTime = Optional.of(enableDate);
-					}
-					disabledWithEnableDate++;
-				}
-				else{
-					disabledIndefinitely++;
-				}
+		for (AlarmClientLeaf leaf : leaves) {
+			if (leaf.getEnabled().enabled_date != null) {
+				disabledWithEnableDate++;
+			} else if (!leaf.getEnabled().enabled){
+				disabledIndefinitely++;
 			}
 		}
-		return new TreeNodeInfo(leaves, disabledIndefinitely, disabledWithEnableDate, localDateTime);
+
+		List<EnabledState> uniqueDisabledStates = leaves.stream()
+				.map(AlarmClientLeaf::getEnabled)
+				.filter(state -> !state.enabled)
+				.map(state -> {
+					// For most intents and purposes, we can consider disable times to the minute
+					if (state.enabled_date != null) {
+						return new EnabledState(state.enabled_date.truncatedTo(ChronoUnit.MINUTES));
+					}
+                    return state;
+                })
+				.distinct()
+				.toList();
+		Optional<EnabledState> commonDisableState = Optional.empty();
+		if (uniqueDisabledStates.size() == 1) {
+			commonDisableState = Optional.of(uniqueDisabledStates.getFirst());
+		}
+
+		return new TreeNodeInfo(leaves, disabledIndefinitely, disabledWithEnableDate, commonDisableState);
 	}
 
 	/**
@@ -202,19 +200,34 @@ public class AlarmTreeHelper
 	public static String treeNodeInfoToString(TreeNodeInfo treeNodeInfo){
 		StringBuilder stringBuilder = new StringBuilder();
 		stringBuilder.append(MessageFormat.format(Messages.totalPVs, treeNodeInfo.leaves().size()));
-		if(treeNodeInfo.disabled() > 0){
-			stringBuilder.append(", ").append(MessageFormat.format(Messages.disabledIndefinitely, treeNodeInfo.disabled()));
+		if(treeNodeInfo.disabledIndefinitely() > 0 && treeNodeInfo.disabledWithEnableDate() == 0){
+			stringBuilder.append(", ").append(MessageFormat.format(Messages.disabledIndefinitely, treeNodeInfo.disabledIndefinitely()));
 		}
-		int disabledWithEnableDate = treeNodeInfo.disabledWithEnableDate();
-		if(disabledWithEnableDate > 0){
+		if(treeNodeInfo.disabledWithEnableDate() > 0){
 			stringBuilder.append(", ");
-			if(treeNodeInfo.commonEnableDate().isPresent()){
-				stringBuilder.append(MessageFormat.format(Messages.disabledCommonEnableDate, TimestampFormats.SECONDS_FORMAT.format(treeNodeInfo.commonEnableDate().get()), disabledWithEnableDate));
+			if(treeNodeInfo.commonDisableState().isPresent()){
+				stringBuilder.append(MessageFormat.format(
+						Messages.disabledCommonEnableDate,
+						formatEnableDateTime(treeNodeInfo.commonDisableState().get().enabled_date), treeNodeInfo.disabledWithEnableDate()
+				));
 			}
 			else{
-				stringBuilder.append(MessageFormat.format(Messages.disabledVaryingEnableDate, disabledWithEnableDate));
+				stringBuilder.append(MessageFormat.format(Messages.disabledVaryingEnableDate, treeNodeInfo.disabled()));
 			}
 		}
 		return stringBuilder.toString();
+	}
+
+	public static String formatEnableDateTime(final LocalDateTime dateTime) {
+		final LocalDate date = dateTime.toLocalDate();
+		final LocalDate today = LocalDate.now();
+		final LocalDate tomorrow = today.plusDays(1);
+		if (date.equals(today)) {
+			return Messages.today + " " + dateTime.format(DateTimeFormatter.ofPattern("HH:mm"));
+		}
+		if (date.equals(tomorrow)) {
+			return Messages.tomorrow + " " + dateTime.format(DateTimeFormatter.ofPattern("HH:mm"));
+		}
+		return dateTime.format(TimestampFormats.DATETIME_FORMAT);
 	}
 }
