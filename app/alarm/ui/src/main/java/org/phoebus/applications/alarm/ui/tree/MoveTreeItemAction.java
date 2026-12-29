@@ -7,8 +7,10 @@
  *******************************************************************************/
 package org.phoebus.applications.alarm.ui.tree;
 
+import javafx.collections.ObservableList;
 import org.phoebus.applications.alarm.AlarmSystem;
 import org.phoebus.applications.alarm.client.AlarmClient;
+import org.phoebus.applications.alarm.client.AlarmClientNode;
 import org.phoebus.applications.alarm.model.AlarmTreeItem;
 import org.phoebus.applications.alarm.model.AlarmTreePath;
 import org.phoebus.applications.alarm.ui.Messages;
@@ -32,9 +34,10 @@ public class MoveTreeItemAction extends MenuItem
 	 *  @param model The AlarmClient.
 	 *  @param item The item within the TreeView to move.
 	 */
-    public MoveTreeItemAction(TreeView<AlarmTreeItem<?>> node,
-							   AlarmClient model,
-							   AlarmTreeItem<?> item)
+    public MoveTreeItemAction(final TreeView<AlarmTreeItem<?>> node,
+							  final AlarmClient model,
+							  final AlarmTreeItem<?> item,
+							  final ObservableList<String> incoming_paths_to_select)
 	{
 		super("Move Item", ImageCache.getImageView(AlarmSystem.class, "/icons/move.png"));
 
@@ -56,7 +59,7 @@ public class MoveTreeItemAction extends MenuItem
     			path = result.get();
     			if (AlarmTreeHelper.validateNewPath(path, node.getRoot().getValue()))
     			    break;
-    			
+
     			// Show error dialog and retry
     			ExceptionDetailsErrorDialog.openError("Invalid Path",
     			    "Invalid path. Please try again.",
@@ -70,20 +73,20 @@ public class MoveTreeItemAction extends MenuItem
 				return;
 			}
 
-    		// Tree view keeps the selection indices, which will point to wrong content
-            // after those items have been removed.
-            node.getSelectionModel().clearSelection();
+			incoming_paths_to_select.add(path);
 
 			final String new_path = path;
 			// On a background thread, send the item configuration updates for the item to be moved and all its children.
             JobManager.schedule(getText(), monitor ->
             {
 				try {
-					// Move the item.
+					// Add the new item
 					model.sendItemConfigurationUpdate(new_path, item);
-					// Move the item's children.
-					AlarmTreeHelper.rebuildTree(model, item, new_path);
-					// Delete the old item. This deletes the old item's children as well.
+					// ...and rebuild all its children
+					if (item instanceof AlarmClientNode) {
+						AlarmTreeHelper.rebuildTree(model, item, new_path);
+					}
+					// Remove the item and all its children
 					model.removeComponent(item);
 				} catch (Exception e) {
 					ExceptionDetailsErrorDialog.openError(Messages.error,
