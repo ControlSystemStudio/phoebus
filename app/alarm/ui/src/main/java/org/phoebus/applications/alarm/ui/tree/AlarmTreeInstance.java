@@ -37,6 +37,7 @@ class AlarmTreeInstance implements AppInstance
     private final AlarmTreeApplication app;
 
     private String server = null, config_name = null;
+    private AlarmTreeView tree_view;
     private AlarmClient client = null;
     private final DockItemWithInput tab;
 
@@ -59,7 +60,7 @@ class AlarmTreeInstance implements AppInstance
         Platform.runLater(() -> tab.setLabel(config_name + " " + app.getDisplayName()));
         tab.addCloseCheck(() ->
         {
-            dispose();
+            dispose().join();
             return CompletableFuture.completedFuture(true);
         });
         DockPane.getActiveDockPane().addTab(tab);
@@ -87,7 +88,7 @@ class AlarmTreeInstance implements AppInstance
         try
         {
             client = new AlarmClient(server, config_name, AlarmSystem.kafka_properties);
-            final AlarmTreeView tree_view = new AlarmTreeView(client, itemName);
+            tree_view = new AlarmTreeView(client, itemName);
             client.start();
 
             if (AlarmSystem.config_names.length > 0)
@@ -105,32 +106,31 @@ class AlarmTreeInstance implements AppInstance
         }
     }
 
-    private void changeConfig(final String new_config_name)
-    {
-        // Dispose existing setup
-        dispose();
+    private void changeConfig(final String new_config_name) {
+        dispose(); // Don't wait on future; shut down in background
 
-        try
-        {
+        try {
             // Use same server name, but new config_name
             final URI new_input = AlarmURI.createURI(server, new_config_name);
             // no need for initial item name
             tab.setContent(create(new_input, null));
             tab.setInput(new_input);
             Platform.runLater(() -> tab.setLabel(config_name + " " + app.getDisplayName()));
-        }
-        catch (Exception ex)
-        {
+        } catch (Exception ex) {
             logger.log(Level.WARNING, "Cannot switch alarm tree to " + config_name, ex);
         }
     }
 
-    private void dispose()
+    private CompletableFuture<Void> dispose()
     {
-        if (client != null)
-        {
-            client.shutdown();
-            client = null;
-        }
+        if (client == null)
+            return CompletableFuture.completedFuture(null);
+
+        client.removeListener(tree_view);
+        tree_view = null;
+
+        final CompletableFuture<Void> future = client.shutdownAsync();
+        client = null;
+        return future;
     }
 }

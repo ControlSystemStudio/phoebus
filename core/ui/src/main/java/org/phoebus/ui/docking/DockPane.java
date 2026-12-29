@@ -427,13 +427,14 @@ public class DockPane extends TabPane
                 final DockItemWithInput active_item_with_input = (DockItemWithInput) item;
 
                 if (event.isShiftDown()) {
+                    event.consume();
                     JobManager.schedule(Messages.SaveAs, monitor -> active_item_with_input.save_as(monitor, active_item_with_input.getTabPane().getScene().getWindow()));
                 }
                 else if (active_item_with_input.isDirty()) {
+                    event.consume();
                     JobManager.schedule(Messages.Save, monitor -> active_item_with_input.save(monitor, active_item_with_input.getTabPane().getScene().getWindow()));
                 }
             }
-            event.consume();
         }
         else if (key == KeyCode.W)
         {
@@ -448,8 +449,8 @@ public class DockPane extends TabPane
                         Platform.runLater(item::close);
                     }
                 });
+                event.consume();
             }
-            event.consume();
         }
     }
 
