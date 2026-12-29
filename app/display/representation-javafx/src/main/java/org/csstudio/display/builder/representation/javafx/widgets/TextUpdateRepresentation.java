@@ -24,6 +24,7 @@ import org.csstudio.display.builder.representation.javafx.JFXUtil;
 import org.phoebus.ui.color.WidgetColor;
 import org.epics.vtype.Alarm;
 import org.epics.vtype.VType;
+import org.phoebus.ui.javafx.TextUtils;
 import org.phoebus.ui.vtype.FormatOptionHandler;
 
 import javafx.geometry.Insets;
@@ -55,6 +56,7 @@ public class TextUpdateRepresentation extends RegionBaseRepresentation<Control, 
     private final UntypedWidgetPropertyListener contentListener = this::contentChanged;
     private final WidgetPropertyListener<String> pvNameListener = this::pvnameChanged;
     private volatile String value_text = "<?>";
+    private volatile String truncated_value_text = "<?>";
     private volatile Pos pos;
 
     /** Was there ever any transformation applied to the jfx_node?
@@ -176,9 +178,9 @@ public class TextUpdateRepresentation extends RegionBaseRepresentation<Control, 
         if (value == PVWidget.RUNTIME_VALUE_NO_PV)
             return "";
         return FormatOptionHandler.format(value,
-                                          model_widget.propFormat().getValue(),
-                                          model_widget.propPrecision().getValue(),
-                                          model_widget.propShowUnits().getValue());
+                model_widget.propFormat().getValue(),
+                model_widget.propPrecision().getValue(),
+                model_widget.propShowUnits().getValue());
     }
 
     private void pvnameChanged(final WidgetProperty<String> property, final String old_value, final String new_value)
@@ -199,6 +201,10 @@ public class TextUpdateRepresentation extends RegionBaseRepresentation<Control, 
         if (value_text.equals(new_text))
             return;
         value_text = new_text;
+        truncated_value_text = TextUtils.truncateText(value_text,                                                          // full string
+                                                      JFXUtil.convert(model_widget.propFont().getValue()),                 // font
+                                                      JFXUtil.convert(model_widget.propHorizontalAlignment().getValue()),  // alignment
+                                                      model_widget.propWidth().getValue());                                // field width
         dirty_content.mark();
         toolkit.scheduleUpdate(this);
     }
@@ -295,7 +301,7 @@ public class TextUpdateRepresentation extends RegionBaseRepresentation<Control, 
         if (dirty_content.checkAndClear())
         {
             if (jfx_node instanceof Label)
-                ((Label)jfx_node).setText(value_text);
+                ((Label)jfx_node).setText(truncated_value_text);
             else
             {   // Implies 'interactive' mode
                 final TextArea area = (TextArea)jfx_node;
