@@ -11,19 +11,20 @@ import static org.phoebus.applications.alarm.AlarmSystem.logger;
 
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.util.Collection;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
-import java.util.UUID;
 import java.util.logging.Level;
 
 import org.apache.kafka.clients.consumer.Consumer;
-import org.apache.kafka.clients.consumer.ConsumerRebalanceListener;
+import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.Producer;
+import org.apache.kafka.common.PartitionInfo;
 import org.apache.kafka.common.TopicPartition;
-import org.apache.kafka.common.serialization.Deserializer;
+import org.apache.kafka.common.errors.TimeoutException;
 import org.apache.kafka.common.serialization.Serdes;
 import org.apache.kafka.common.serialization.Serializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -63,46 +64,112 @@ public class KafkaHelper
         Properties kafka_props = loadPropsFromFile(properties_file);
         kafka_props.put("bootstrap.servers", kafka_servers);
 
-        // API requires for Consumer to be in a group.
         // Each alarm client must receive all updates,
         // cannot balance updates across a group
-        // --> Use unique group for each client
-        final String group_id = "Alarm-" + UUID.randomUUID();
-        kafka_props.put("group.id", group_id);
+        // --> Do not use a group at all, see BroadcastConsumer
+        kafka_props.remove("group.id");
+        kafka_props.remove("group.instance.id");
+        // Without a group, there is nowhere to commit offsets
+        kafka_props.put("enable.auto.commit", "false");
+        // Should the read position become invalid, for example because
+        // the topic was re-created, read complete topics from the start again
+        if (from_beginning.containsAll(topics))
+            kafka_props.put("auto.offset.reset", "earliest");
 
-        logger.fine(kafka_props.getProperty("group.id") + " subscribes to " + kafka_servers + " for " + topics);
+        logger.fine("Reading " + topics + " from " + kafka_servers);
 
-        // Read key, value as string
-        final Deserializer<String> deserializer = new StringDeserializer();
-        final Consumer<String, String> consumer = new KafkaConsumer<>(kafka_props, deserializer, deserializer);
+        return new BroadcastConsumer(kafka_props, topics, from_beginning);
+    }
 
-        // Rewind whenever assigned to partition
-        final ConsumerRebalanceListener crl = new ConsumerRebalanceListener()
+    /** Consumer that reads all partitions of its topics without using a consumer group
+     *
+     *  <p>Partitions are looked up and assigned in the first calls to <code>poll()</code>.
+     *  Creating the consumer thus never blocks, and <code>poll()</code> keeps trying
+     *  while Kafka cannot be reached or a topic does not exist, yet.
+     *
+     *  <p>Partitions that are added to a topic later are only read after a restart.
+     *
+     *  <p>Like {@link KafkaConsumer}, this class is not thread-safe.
+     *  Only <code>wakeup()</code> may be called from another thread.
+     */
+    private static class BroadcastConsumer extends KafkaConsumer<String, String>
+    {
+        /** Timeout for looking up the partitions of one topic */
+        private static final Duration LOOKUP_TIMEOUT = Duration.ofSeconds(2);
+
+        private final List<String> topics, from_beginning;
+        private boolean assigned = false;
+
+        BroadcastConsumer(final Properties kafka_props, final List<String> topics, final List<String> from_beginning)
         {
-            @Override
-            public void onPartitionsAssigned(final Collection<TopicPartition> parts)
+            // Read key, value as string
+            super(kafka_props, new StringDeserializer(), new StringDeserializer());
+            this.topics = topics;
+            this.from_beginning = from_beginning;
+        }
+
+        @Override
+        public ConsumerRecords<String, String> poll(final Duration timeout)
+        {
+            if (! assigned)
             {
-                // For 'configuration', start reading all messages.
-                // For 'commands', OK to just read commands from now on.
-                for (TopicPartition part : parts)
-                    if (from_beginning.contains(part.topic()))
+                assigned = assignPartitions();
+                if (! assigned)
+                {
+                    // Avoid busy loop when topic does not exist
+                    try
                     {
-                        consumer.seekToBeginning(List.of(part));
-                        logger.info("Reading from start of " + part.topic());
+                        Thread.sleep(timeout.toMillis());
                     }
-                    else
-                        logger.info("Reading updates for " + part.topic());
+                    catch (InterruptedException ex)
+                    {
+                        Thread.currentThread().interrupt();
+                    }
+                    return ConsumerRecords.empty();
+                }
             }
+            return super.poll(timeout);
+        }
 
-            @Override
-            public void onPartitionsRevoked(final Collection<TopicPartition> parts)
+        /** @return <code>true</code> if all partitions of all topics have been assigned */
+        private boolean assignPartitions()
+        {
+            final List<TopicPartition> all = new ArrayList<>(), rewind = new ArrayList<>();
+            for (String topic : topics)
             {
-                // Ignore
+                final List<PartitionInfo> infos;
+                try
+                {
+                    infos = partitionsFor(topic, LOOKUP_TIMEOUT);
+                }
+                catch (TimeoutException ex)
+                {
+                    logger.log(Level.FINE, "Timeout looking up partitions of " + topic, ex);
+                    return false;
+                }
+                if (infos == null  ||  infos.isEmpty())
+                {
+                    logger.fine("No partitions found for " + topic);
+                    return false;
+                }
+                for (PartitionInfo info : infos)
+                {
+                    final TopicPartition part = new TopicPartition(topic, info.partition());
+                    all.add(part);
+                    // For 'configuration', start reading all messages.
+                    // For 'commands', OK to just read commands from now on.
+                    if (from_beginning.contains(topic))
+                        rewind.add(part);
+                }
             }
-        };
-        consumer.subscribe(topics, crl);
 
-        return consumer;
+            assign(all);
+            // Beware that seekToBeginning(empty list) would rewind all partitions
+            if (! rewind.isEmpty())
+                seekToBeginning(rewind);
+            logger.info("Reading " + all + ", from start: " + rewind);
+            return true;
+        }
     }
 
     /** Create producer for alarm information
