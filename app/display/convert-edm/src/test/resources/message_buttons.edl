@@ -1,0 +1,85 @@
+4 0 1
+beginScreenProperties
+major 4
+minor 0
+release 1
+x 0
+y 0
+w 500
+h 600
+font "arial-medium-r-18.0"
+ctlFont "arial-medium-r-18.0"
+btnFont "arial-medium-r-18.0"
+fgColor index 14
+bgColor index 0
+textColor index 14
+ctlFgColor1 index 14
+ctlFgColor2 index 0
+ctlBgColor1 index 0
+ctlBgColor2 index 14
+topShadowColor index 0
+botShadowColor index 14
+endScreenProperties
+
+object activeMessageButtonClass
+beginObjectProperties
+major 4
+minor 1
+release 0
+x 100
+y 145
+w 185
+h 110
+fgColor index 25
+onColor index 3
+offColor index 3
+controlPv "$(P)$(R)Abort_CMD"
+pressValue "1"
+onLabel "Abort"
+offLabel "Abort"
+font "helvetica-bold-r-12.0"
+visPv "$(P)$(R)AbortVisible"
+visMin "1"
+visMax "2"
+endObjectProperties
+
+object activeMessageButtonClass
+beginObjectProperties
+major 4
+minor 1
+release 0
+x 100
+y 145
+w 185
+h 110
+fgColor index 25
+onColor index 3
+offColor index 3
+controlPv "$(P)$(R)START_CMD"
+pressValue "2"
+onLabel "Start"
+offLabel "Start"
+font "helvetica-bold-r-12.0"
+visPv "$(P)$(R)StartVisible"
+visMin "1"
+visMax "2"
+endObjectProperties
+
+object activeMessageButtonClass
+beginObjectProperties
+major 4
+minor 1
+release 0
+x 320
+y 145
+w 100
+h 50
+fgColor index 25
+onColor index 3
+offColor index 3
+controlPv "$(P)OTHER"
+releaseValue "3"
+onLabel "Other"
+offLabel "Other"
+font "helvetica-bold-r-12.0"
+endObjectProperties

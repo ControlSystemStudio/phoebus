@@ -120,9 +120,8 @@ public class Convert_activeMessageButtonClass extends ConverterBase<Widget> {
                     logger.log(Level.WARNING, "EDM message 'push' button '" + desc + "' lacks both 'press' and 'release'; writing empty string");
                 }
 
-                // Set the button's $(pv_name) macro to the PV name, and use that within the write-PV action
                 b.propPVName().setValue(pv);
-                b.propActions().setValue(new ActionInfos(List.of(new WritePVAction(desc, "$(pv_name)", value))));
+                b.propActions().setValue(new ActionInfos(List.of(new WritePVAction(desc, pv, value))));
             }
 
             if (mb.getPassword() != null) {
