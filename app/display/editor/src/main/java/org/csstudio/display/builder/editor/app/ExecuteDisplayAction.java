@@ -20,6 +20,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import org.phoebus.ui.javafx.PlatformInfo;
 
 /** Action to save display and execute it
  *  @author Kay Kasemir
@@ -49,7 +50,7 @@ public class ExecuteDisplayAction implements Runnable
     public static MenuItem asMenuItem(final DisplayEditorInstance editor)
     {
         final Runnable action = new ExecuteDisplayAction(editor);
-        final MenuItem item = new MenuItem(Messages.Run, new ImageView(icon));
+        final MenuItem item = new MenuItem(Messages.Run + " [" + PlatformInfo.SHORTCUT + "-R]", new ImageView(icon));
         item.setOnAction(event -> action.run());
         return item;
     }
