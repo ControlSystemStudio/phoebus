@@ -121,6 +121,10 @@ public class DisplayModel extends Widget
         }
     }
 
+
+    /** 'widget invisible visibility' property */
+    public static boolean invisible_widgets_visibility = false;
+
     /** 'grid_visible' property */
     public static final WidgetPropertyDescriptor<Boolean> propGridVisible = newBooleanPropertyDescriptor(WidgetPropertyCategory.MISC, "grid_visible", Messages.WidgetProperties_GridVisible);
 

@@ -22,6 +22,7 @@ import java.util.logging.Level;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
+import javafx.scene.Cursor;
 import javafx.scene.control.*;
 import org.csstudio.display.builder.editor.actions.ActionDescription;
 import org.csstudio.display.builder.editor.app.CreateGroupAction;
@@ -344,6 +345,38 @@ public class EditorGUI
         Label header = new Label("Widgets");
         header.setMaxWidth(Double.MAX_VALUE);
         header.getStyleClass().add("header");
+
+        // Eye button
+        Button eyeButton ;
+        if (DisplayModel.invisible_widgets_visibility) {
+            eyeButton = new Button("👁");
+        }else{
+            eyeButton = new Button("⊘");
+        }
+        eyeButton.getStyleClass().add("header");
+        eyeButton.setTooltip(new Tooltip(Messages.InvisibleWidgets));
+        eyeButton.setCursor(Cursor.HAND);
+        eyeButton.setOnMouseEntered(e ->
+                eyeButton.setStyle("-fx-background-color: #444444;")
+        );
+
+        eyeButton.setOnMouseExited(e ->
+                eyeButton.setStyle("-fx-background-color: transparent;")
+        );
+        eyeButton.setOnAction(e -> {
+            if (DisplayModel.invisible_widgets_visibility) {
+                eyeButton.setText(" ⊘ ");
+                DisplayModel.invisible_widgets_visibility=false;
+            }else{
+                eyeButton.setText("👁");
+                DisplayModel.invisible_widgets_visibility=true;
+            }
+            editor.reloadDisplay(this);
+        });
+
+        header.setGraphic(eyeButton);
+        header.setContentDisplay(ContentDisplay.RIGHT);
+
         tree.configureHeaderDnD(header);
 
         final Control tree_control = tree.create();

@@ -54,6 +54,7 @@ public class Messages
                          FindWidget,
                          Grid,
                          InstallExampleDisplays,
+                         InvisibleWidgets,
                          HashPassword_button,
                          LoadDisplay,
                          LoadDisplay_TT,
