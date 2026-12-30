@@ -96,8 +96,7 @@ Brief description of all items in the context menu (details on actions are outli
 * New Configuration - create a new configuration in a folder.
 * New Snapshot - crate a new snapshot based on a configuration.
 * New Composite Snapshot - create a new composite snapshot in a folder.
-* Restore from client - restore a snapshot or composite snapshot from the client application.
-* Restore from service - restore a snapshot or composite snapshot from the service.
+* Restore - restore a snapshot or composite snapshot.
 * Edit - edit a configuration.
 * Find references - locates composite snapshot nodes referencing the selected node.
 * Rename - rename a folder.
@@ -362,6 +361,14 @@ Prior to restore user has the option to:
      :width: 80%
 
 Restoring from a composite snapshot works in the same manner as the restore operation from a single-snapshot.
+
+The preference setting ``org.phoebus.applications.saveandrestore/default_restore_mode`` selects the preferred
+mode of a restore operation, i.e. to let the Phoebus client perform the restore operation, or to delegate that
+to the service. Note though that a restore operation on the service requires a dedicated user role. In case
+``org.phoebus.applications.saveandrestore/default_restore_mode`` is set to ``SERVICE_RESTORE``,
+but user is not authorized to call the service to perform a restore operation, the UI will indicate it thus:
+
+.. image:: images/restore-mode-invalid.png
 
 Filter PV items in list
 ^^^^^^^^^^^^^^^^^^^^^^^
