@@ -503,6 +503,21 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
         }
     }
 
+    /** Check if item is already in the view
+     *
+     *  <p>While <code>startup()</code> represents the initial model,
+     *  the model may already contain an item for which
+     *  <code>itemAdded()</code> is still waiting to be handled.
+     *
+     *  @param item Item in model
+     *  @return <code>true</code> if view already contains that item
+     */
+    private boolean isRepresented(final AlarmTreeItem<?> item)
+    {
+        final TreeItem<AlarmTreeItem<?>> view_item = path2view.get(item.getPathName());
+        return view_item != null  &&  view_item.getValue() == item;
+    }
+
     // AlarmClientModelListener
     @Override
     public void itemAdded(final AlarmTreeItem<?> item)
@@ -513,6 +528,12 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
 
         Platform.runLater(() ->
         {
+            if (isRepresented(item))
+            {
+                done.countDown();
+                return;
+            }
+
             indicateChange();
 
             // Parent must already exist
@@ -557,7 +578,14 @@ public class AlarmTreeView extends BorderPane implements AlarmClientListener
             // Remove item and all sub-items from model2ui
             final TreeItem<AlarmTreeItem<?>> view_item = removeViewItems(item);
             if (view_item == null)
-                throw new IllegalStateException("No view item for " + item.getPathName());
+            {
+                // Item may have been removed from the model just before startup()
+                // represented it, so there is nothing to remove from the view.
+                // Must not block the model's thread in that case.
+                logger.log(Level.WARNING, "No view item for removed item " + item.getPathName());
+                done.countDown();
+                return;
+            }
 
             // Remove the corresponding view
             //
